@@ -31,9 +31,7 @@ NESTED = {"text": VALUE}
 @pytest.mark.parametrize("api", APIS)
 def test_replace_nested_object_with_leading_space_string_lf(api: Any) -> None:
     source = "a: {\n    value: old\n}\n"
-    expected = (
-        "a: {\n    value: {\n        text: ((\n    four\n      six\n        ))\n    }\n}\n"
-    )
+    expected = "a: {\n    value: {\n        text: ((\n    four\n      six\n        ))\n    }\n}\n"
     actual = api.edit_value(source, "a.value", NESTED)
     assert actual == expected
     assert api.loads(actual)["a"]["value"]["text"] == VALUE
@@ -55,8 +53,7 @@ def test_replace_nested_object_with_leading_space_string_crlf(api: Any) -> None:
 def test_insert_nested_object_with_leading_space_string_lf(api: Any) -> None:
     source = "a: {\n    x: 1\n}\n"
     expected = (
-        "a: {\n    x: 1\n    text: {\n        text: ((\n"
-        "    four\n      six\n        ))\n    }\n}\n"
+        "a: {\n    x: 1\n    text: {\n        text: ((\n    four\n      six\n        ))\n    }\n}\n"
     )
     actual = api.insert_value(source, "a.text", NESTED)
     assert actual == expected

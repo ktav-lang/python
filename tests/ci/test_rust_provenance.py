@@ -42,8 +42,7 @@ def lock_text(
     source: str = LOCK_SOURCE,
 ) -> str:
     return (
-        'version = 4\n\n[[package]]\nname = "ktav"\n'
-        f'version = "{version}"\nsource = "{source}"\n'
+        f'version = 4\n\n[[package]]\nname = "ktav"\nversion = "{version}"\nsource = "{source}"\n'
     )
 
 
