@@ -219,9 +219,8 @@ def _reindent(doc: str, indent: str, eol: str) -> str:
     in_verbatim = False
     for i, line in enumerate(_rust_lines(doc)):
         verbatim_close = in_verbatim and line.strip(" \t") == "))" and line != ""
-        if not in_verbatim or verbatim_close:
-            if line.startswith(_INDENT_UNIT):
-                line = line[len(_INDENT_UNIT) :]
+        if (not in_verbatim or verbatim_close) and line.startswith(_INDENT_UNIT):
+            line = line[len(_INDENT_UNIT) :]
         if i > 0:
             out.append(eol)
             if (not in_verbatim or verbatim_close) and line != "":

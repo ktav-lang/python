@@ -125,7 +125,10 @@ jobs:
           if actual != arch or os.environ['ACTUAL_RUNNER_ARCH'].lower() != arch:
               raise ValueError('genuine matching runner and CPython architecture required')
           root = Path(os.environ['RUNNER_TEMP'])
-          evidence = root / 'native-gnu-license-evidence'
+          # SDK/CPython diagnostics live in their OWN directory: the
+          # notice evidence directory must still be empty when
+          # prepare_native_notices.py runs in the next step.
+          evidence = root / 'native-gnu-sdk-evidence'
           evidence.mkdir()
           folder = root / 'native-gnu-sdk'
           folder.mkdir()
@@ -166,7 +169,7 @@ jobs:
           record = {'target': target, 'runner_arch': arch, 'python_version': platform.python_version(), 'python_machine': platform.machine(), 'python_import_library': import_library.name, 'python_import_library_sha256': hashlib.sha256(import_library.read_bytes()).hexdigest(), 'sdk_archive_sha256': checksum.hexdigest(), 'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'scope': 'Production 0.9 Windows GNU build using real installed CPython import libraries; no target spoof, generated fake DLL/library, native distribution or licence clearance.'}
           (evidence / 'source-provenance.json').write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
           key = 'CARGO_TARGET_' + target.upper().replace('-', '_') + '_LINKER'
-          flags = ['-C', 'target-feature=+crt-static', '-C', 'link-arg=-Wl,-Map,' + (evidence / 'native-link.map').as_posix(), '-C', 'link-arg=-Wl,--reproduce=' + (root / 'native-gnu-link.tar').as_posix()]
+          flags = ['-C', 'target-feature=+crt-static', '-C', 'link-arg=-Wl,-Map,' + (root / 'native-gnu-license-evidence/native-link.map').as_posix(), '-C', 'link-arg=-Wl,--reproduce=' + (root / 'native-gnu-link.tar').as_posix()]
           with Path(os.environ['GITHUB_ENV']).open('a', encoding='utf-8') as output:
               for name, value in [(key, str(compiler)), ('CARGO_ENCODED_RUSTFLAGS', chr(31).join(flags)), ('LLVM_MINGW_CANDIDATE', str(sdk)), ('PYO3_CROSS_LIB_DIR', str(lib_dir)), ('PYO3_CROSS_PYTHON_VERSION', platform.python_version().rsplit('.', 1)[0])]:
                   output.write(name + '=' + value + '\n')
@@ -186,6 +189,7 @@ jobs:
           import urllib.request
           from pathlib import Path
           root = Path(os.environ['RUNNER_TEMP'])
+          sdk_evidence = root / 'native-gnu-sdk-evidence'
           evidence = root / 'native-gnu-license-evidence'
           subprocess.run([sys.executable, 'scripts/prepare_native_notices.py', str(evidence)], check=True)
           raw_policy = Path('ci/licenses/python-gnullvm-runtime.json').read_bytes()
@@ -194,7 +198,10 @@ jobs:
           policy = json.loads(raw_policy)
           target = os.environ['GNU_TARGET']
           selected = policy['targets'][target]
-          identity = json.loads((root / 'native-gnu-license-evidence/source-provenance.json').read_bytes())
+          for name in ('source-provenance.json', 'compiler-version.txt', 'cpython-import-library-headers.txt'):
+              with (evidence / name).open('xb') as destination:
+                  destination.write((sdk_evidence / name).read_bytes())
+          identity = json.loads((evidence / 'source-provenance.json').read_bytes())
           cpython = selected['cpython_import_library']
           if identity['python_version'] != cpython['version'] or identity['python_import_library_sha256'] != cpython['sha256']:
               raise SystemExit('actual CPython import library differs from reviewed profile')

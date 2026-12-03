@@ -14,7 +14,7 @@ binding exactly:
   without materialising the value tree.
 - :func:`edit_value` / :func:`edit_value_segments` — lossless
   source-value splice (source-edit 0.9).
-- :data:`__version__` / :data:`__spec_version__` — ``"0.9.0"`` / ``"0.9"``.
+- :data:`__version__` / :data:`__spec_version__` — ``"0.9.0"`` / ``"0.9.0"``.
 
 Errors are the same :class:`KtavError` /
 :class:`KtavDecodeError` / :class:`KtavEncodeError` classes with the
@@ -87,7 +87,7 @@ __all__ = [
 ]
 
 __version__ = "0.9.0"
-__spec_version__ = "0.9"
+__spec_version__ = "0.9.0"
 
 
 def loads(s: str) -> Any:

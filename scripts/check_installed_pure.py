@@ -38,7 +38,7 @@ WINDOWS_EXTENSION_PATH = (
 )
 INVENTORY = {
     "valid": 228,
-    "invalid": 90,
+    "invalid": 162,
     "unrepresentable": 5,
     "parseable-unrepresentable": 4,
     "strict-lossy": 13,
@@ -184,21 +184,24 @@ def check_manifest(spec_tests: Path, manifest: object) -> None:
     for name, count in INVENTORY.items():
         if categories[name].get("count") != count:
             fail(f"manifest count for {name} changed: {categories[name].get('count')}")
-    expected_flags = {
-        "invalid_utf8/lone_continuation_byte",
-        "invalid_utf8/multibyte_crlf_lone_continuation",
-        "invalid_utf8/bom_lone_cr_bad_byte",
-        "invalid_utf8/truncated_sequence_at_eof",
-        "invalid_utf8/interrupted_sequence",
-        "invalid_utf8/overlong_two_byte",
-        "invalid_utf8/surrogate_encoded",
-        "invalid_utf8/above_max_code_point",
-        "invalid_utf8/grammar_error_before_bad_byte",
-    }
+    # The closed raw_bytes set is derived FROM DISK, mirroring
+    # tests/conformance_runner.py: every .ktav under invalid/invalid_utf8/
+    # and every utf8_* fixture under invalid/diagnostics09/ is deliberately
+    # malformed UTF-8 (§ 6.15 / 0.9 diagnostics09) and must be listed —
+    # and nothing else may be.
+    expected_flags = set()
+    for directory, prefix in (("invalid_utf8", "invalid_utf8"), ("diagnostics09", "diagnostics09")):
+        base = spec_tests / "invalid" / directory
+        if not base.exists():
+            continue
+        for ktav_file in sorted(base.glob("*.ktav")):
+            stem = ktav_file.name[: -len(".ktav")]
+            if prefix == "diagnostics09" and not stem.startswith("utf8_"):
+                continue
+            expected_flags.add(f"{prefix}/{stem}")
     flags = manifest.get("fixture_flags")
-    n_flags = len(flags) if isinstance(flags, list) else -1
-    if n_flags != 9:
-        fail(f"fixture_flags must be exactly 9 entries, got {n_flags}")
+    if not isinstance(flags, list):
+        fail("fixture_flags must be a list")
     seen = set()
     for entry in flags:
         if not isinstance(entry, dict) or not {"category", "fixture", "flags"} <= set(entry):
@@ -255,7 +258,7 @@ def main() -> None:
     if hasattr(ktav, "_core"):
         fail("scenario violated: ktav._core is importable")
 
-    if ktav_pure.__spec_version__ != "0.9":
+    if ktav_pure.__spec_version__ != "0.9.0":
         fail(f"unexpected pure spec version {ktav_pure.__spec_version__!r}")
 
     valid_dir = spec_tests / "valid"
@@ -316,6 +319,22 @@ def main() -> None:
         except ktav_pure.KtavDecodeError as error:
             if error.error != oracle["expected_error"]:
                 fail(f"{ktav_file}: {error.error} != {oracle['expected_error']}")
+            location = oracle.get("expected_location")
+            if ktav_file.parent.name == "diagnostics09" and location is None:
+                fail(f"missing diagnostic location: {json_file}")
+            if location is not None:
+                span = error.span
+                if error.line != location["line"] or span is None or span["start"] != location["start"]:
+                    fail(f"incorrect source location: {ktav_file}")
+                end = span["end"]
+                if not span["start"] < end <= len(raw):
+                    fail(f"span outside input or empty: {ktav_file}")
+                if ("end" in location) == ("minimum_end" in location):
+                    fail(f"invalid endpoint oracle: {json_file}")
+                if "end" in location and end != location["end"]:
+                    fail(f"incorrect span end: {ktav_file}")
+                if "minimum_end" in location and end < location["minimum_end"]:
+                    fail(f"span too short: {ktav_file}")
         else:
             fail(f"pure accepted an invalid fixture: {ktav_file}")
         n_invalid += 1

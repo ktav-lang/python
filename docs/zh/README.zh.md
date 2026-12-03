@@ -33,7 +33,7 @@ pip install ktav
 如需通用 wheel，请显式安装现有的 `py3-none-any` 工件：
 
 ```
-pip install ./ktav-0.8.1-py3-none-any.whl
+pip install ./ktav-0.9.0-py3-none-any.whl
 ```
 
 然后显式选择 pure API：
@@ -61,13 +61,13 @@ text = pure.dumps({"port": 8080})
 formatted = pure.format(open("config.ktav").read())
 ```
 
-纯模式实现完整的公开操作集 —— `loads`、`loads_strict`、`dumps`、`emit_canonical`、`dumps_force_strings`、`format`、`canonical_from_source`（以及 `load`/`dump`）—— 携带相同的十字段错误信封，遵循 spec 0.8.1。适合在以下情况选用：没有 Rust 工具链、没有匹配平台的 wheel、需要嵌入，或希望实现可以在纯 Python 中审计。诚实的取舍：纯模式以 Python 速度运行，而非原生扩展的速度 —— 双方都不做任何速度声明。没有全局 backend 开关，也没有静默回退：导入哪个模块，就用哪个 backend。
+纯模式实现完整的公开操作集 —— `loads`、`loads_strict`、`dumps`、`emit_canonical`、`dumps_force_strings`、`format`、`canonical_from_source`（以及 `load`/`dump`）—— 携带相同的十字段错误信封，遵循 spec 0.9。适合在以下情况选用：没有 Rust 工具链、没有匹配平台的 wheel、需要嵌入，或希望实现可以在纯 Python 中审计。诚实的取舍：纯模式以 Python 速度运行，而非原生扩展的速度 —— 双方都不做任何速度声明。没有全局 backend 开关，也没有静默回退：导入哪个模块，就用哪个 backend。
 
-从 0.8.1 起，纯 backend 也以真实安装工件的形式发布：通用纯 wheel `ktav-0.8.1-py3-none-any.whl`（同一发行名、同一版本）与各原生平台 wheel 一起发布在 PyPI 上。安装时请从 release 或 PyPI 文件中下载/选择纯 wheel（`py3-none-any`）；当存在匹配的平台 wheel 时，`pip` 会自动优先选择。纯 wheel 的安装不需要 Rust 工具链、编译器或 maturin，并且只提供 `ktav.pure` 这一个 backend —— 此时原生的顶层函数会抛出明确的 `ImportError`，指向 `from ktav import pure`。
+从 0.8.1 起，纯 backend 也以真实安装工件的形式发布：通用纯 wheel `ktav-0.9.0-py3-none-any.whl`（同一发行名、同一版本）与各原生平台 wheel 一起发布在 PyPI 上。安装时请从 release 或 PyPI 文件中下载/选择纯 wheel（`py3-none-any`）；当存在匹配的平台 wheel 时，`pip` 会自动优先选择。纯 wheel 的安装不需要 Rust 工具链、编译器或 maturin，并且只提供 `ktav.pure` 这一个 backend —— 此时原生的顶层函数会抛出明确的 `ImportError`，指向 `from ktav import pure`。
 
 ## Windows 原生运行时
 
-准备中的 0.8.1 Windows wheel 使用实际的 GNU/LLVM 目标 `x86_64-pc-windows-gnullvm` 和 `aarch64-pc-windows-gnullvm`，同时保留标准的 `win_amd64`、`win_arm64` wheel 标签。安装匹配的 wheel 无需 Rust、LLVM 或 C 构建工具。扩展链接已安装的 CPython 稳定 ABI 和 Windows 系统/UCRT API；wheel 不包含解释器及其自身的运行时依赖。完整的 Cargo、Rust 编译器、MinGW/libunwind 和 CPython 导入接口原始源码及许可证材料保留在 wheel 内的 `ktav/_third_party/NOTICE.json` 中。重新分发包时应保留该资源。此说明仅适用于准备中的候选发行包，不表示已修复历史发布的 wheel。
+准备中的 0.9.0 Windows wheel 使用实际的 GNU/LLVM 目标 `x86_64-pc-windows-gnullvm` 和 `aarch64-pc-windows-gnullvm`，同时保留标准的 `win_amd64`、`win_arm64` wheel 标签。安装匹配的 wheel 无需 Rust、LLVM 或 C 构建工具。扩展链接已安装的 CPython 稳定 ABI 和 Windows 系统/UCRT API；wheel 不包含解释器及其自身的运行时依赖。完整的 Cargo、Rust 编译器、MinGW/libunwind 和 CPython 导入接口原始源码及许可证材料保留在 wheel 内的 `ktav/_third_party/NOTICE.json` 中。重新分发包时应保留该资源。此说明仅适用于准备中的候选发行包，不表示已修复历史发布的 wheel。
 
 ## 快速上手
 
@@ -529,11 +529,11 @@ Python 绑定遵守这一点：不做任何模式推断、不做自动类型转�
 - [`php`](https://github.com/ktav-lang/php) —— PHP (`composer require ktav-lang/ktav`)
 
 本包内置两个 backend。**原生** backend 是默认项：顶层 `ktav` API 是
-包在 Rust 核心（0.8.1）外的薄 PyO3 包装。**纯** backend `ktav.pure`
+包在 Rust 核心（0.9.0）外的薄 PyO3 包装。**纯** backend `ktav.pure`
 则是纯 Python 实现的完整解析器与生成器，无需编译扩展。没有全局
 backend 开关，也没有静默回退：导入哪个模块就选用哪个 backend，CI
 会断言两个 backend 的规范输出字节完全一致。纯 backend 同时也以通用纯
-wheel（`ktav-0.8.1-py3-none-any.whl`）的形式发布，与各原生平台 wheel
+wheel（`ktav-0.9.0-py3-none-any.whl`）的形式发布，与各原生平台 wheel
 一同上线。
 
 ## 版本管理
