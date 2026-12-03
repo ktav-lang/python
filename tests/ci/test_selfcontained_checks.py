@@ -92,13 +92,13 @@ def wheel(tmp_path: Path, *metadata: bytes, licenses: dict[str, bytes] | None = 
     with zipfile.ZipFile(path, "w") as archive:
         for index, body in enumerate(metadata):
             name = (
-                "ktav-0.8.1.dist-info/METADATA"
+                "ktav-0.9.0.dist-info/METADATA"
                 if index == 0
                 else f"extra-{index}.dist-info/METADATA"
             )
             archive.writestr(name, body)
         for name, body in licenses.items():
-            archive.writestr(f"ktav-0.8.1.dist-info/{name}", body)
+            archive.writestr(f"ktav-0.9.0.dist-info/{name}", body)
     return path
 
 
@@ -117,7 +117,7 @@ def run_metadata(path: Path) -> subprocess.CompletedProcess[str]:
 
 def test_wheel_metadata_accepts_valid_pure_wheel(tmp_path: Path) -> None:
     path = wheel(
-        tmp_path, metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.8.1"))
+        tmp_path, metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.9.0"))
     )
     result = run_metadata(path)
     assert result.returncode == 0, result.stderr
@@ -139,7 +139,7 @@ def test_wheel_metadata_rejects_invalid_license(
         licenses[key] = b"incorrect license"
     else:
         licenses[license_name] = licenses[key]
-    valid = metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.8.1"))
+    valid = metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.9.0"))
     result = run_metadata(wheel(tmp_path, valid, licenses=licenses))
     assert result.returncode != 0
     assert f"missing, duplicate or incorrect license file: {license_name}" in result.stderr
@@ -147,7 +147,7 @@ def test_wheel_metadata_rejects_invalid_license(
 
 def test_wheel_metadata_accepts_legacy_license_paths(tmp_path: Path) -> None:
     licenses = {name: (ROOT / name).read_bytes() for name in ("LICENSE-MIT", "LICENSE-APACHE")}
-    valid = metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.8.1"))
+    valid = metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.9.0"))
     result = run_metadata(wheel(tmp_path, valid, licenses=licenses))
     assert result.returncode == 0, result.stderr
 
@@ -158,7 +158,7 @@ def test_wheel_metadata_rejects_dependencies(tmp_path: Path) -> None:
         metadata_text(
             ("Metadata-Version", "2.4"),
             ("Name", "ktav"),
-            ("Version", "0.8.1"),
+            ("Version", "0.9.0"),
             ("Requires-Dist", "other"),
         ),
     )
@@ -177,7 +177,7 @@ def test_wheel_metadata_rejects_wrong_identity(tmp_path: Path, name: str, versio
     )
     result = run_metadata(path)
     assert result.returncode != 0
-    assert "expected ktav 0.8.1 Name/Version metadata" in result.stderr
+    assert "expected ktav 0.9.0 Name/Version metadata" in result.stderr
 
 
 def test_wheel_metadata_rejects_missing_metadata(tmp_path: Path) -> None:
@@ -187,7 +187,7 @@ def test_wheel_metadata_rejects_missing_metadata(tmp_path: Path) -> None:
 
 
 def test_wheel_metadata_rejects_duplicate_metadata(tmp_path: Path) -> None:
-    valid = metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.8.1"))
+    valid = metadata_text(("Metadata-Version", "2.4"), ("Name", "ktav"), ("Version", "0.9.0"))
     path = wheel(tmp_path, valid, valid)
     result = run_metadata(path)
     assert result.returncode != 0

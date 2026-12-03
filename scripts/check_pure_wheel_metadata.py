@@ -27,8 +27,8 @@ def main() -> None:
             matches = [entry for entry in archive.namelist() if entry in candidates]
             if len(matches) != 1 or archive.read(matches[0]) != (root / name).read_bytes():
                 raise SystemExit(f"missing, duplicate or incorrect license file: {name}")
-    if metadata.get("Name", "").lower() != "ktav" or metadata.get("Version") != "0.8.1":
-        raise SystemExit("expected ktav 0.8.1 Name/Version metadata")
+    if metadata.get("Name", "").lower() != "ktav" or metadata.get("Version") != "0.9.0":
+        raise SystemExit("expected ktav 0.9.0 Name/Version metadata")
     metadata_versions = metadata.get_all("Metadata-Version", [])
     if len(metadata_versions) != 1 or metadata_versions[0] not in {"2.1", "2.2", "2.3", "2.4"}:
         raise SystemExit(f"unexpected Metadata-Version fields: {metadata_versions!r}")

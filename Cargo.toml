@@ -1,6 +1,6 @@
 [package]
 name = "ktav-python"
-version = "0.8.1"
+version = "0.9.0"
 edition = "2021"
 description = "Python bindings for the Ktav configuration format"
 license = "MIT OR Apache-2.0"
@@ -11,15 +11,16 @@ publish = false
 # Which version of the Ktav format specification these bindings implement.
 # See https://github.com/ktav-lang/spec for the formal document.
 [package.metadata.ktav]
-spec-version = "0.8.1"
+spec-version = "0.9"
 
 [lib]
 name = "_core"
 crate-type = ["cdylib"]
 
 [dependencies]
-# Подготовка 0.9: immutable core pin с source-edit; пакет ещё не опубликован.
-ktav = { git = "https://github.com/ktav-lang/rust", rev = "8b6b45ffbd9e50e1588e8ab6b1ae5d422bbe8910" }
+# Подготовка 0.9: immutable core pin с source-edit (C ABI 2); пакет ещё не
+# опубликован.
+ktav = { git = "https://github.com/ktav-lang/rust", rev = "c1d569f60b7f64fe94b5f022082a52c0bcac194e" }
 pyo3 = { version = "0.28", features = ["abi3-py39", "extension-module", "indexmap", "generate-import-lib"] }
 indexmap = "2"
 rustc-hash = "2"

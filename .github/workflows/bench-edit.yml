@@ -45,7 +45,7 @@ jobs:
           import re, sys
           from pathlib import Path
 
-          pin = "8b6b45ffbd9e50e1588e8ab6b1ae5d422bbe8910"
+          pin = "c1d569f60b7f64fe94b5f022082a52c0bcac194e"
           cargo = Path("Cargo.toml").read_text(encoding="utf-8")
           match = re.search(r'rev\s*=\s*"([0-9a-f]{40})"', cargo)
           if match is None or match.group(1) != pin:

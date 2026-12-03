@@ -35,7 +35,7 @@ If no wheel matches, install from source: the native extension is compiled with 
 For a universal wheel, install the existing `py3-none-any` artifact explicitly:
 
 ```
-pip install ./ktav-0.8.1-py3-none-any.whl
+pip install ./ktav-0.9.0-py3-none-any.whl
 ```
 
 Then select the pure API directly:
@@ -63,13 +63,13 @@ text = pure.dumps({"port": 8080})
 formatted = pure.format(open("config.ktav").read())
 ```
 
-Pure mode implements the full public operation set — `loads`, `loads_strict`, `dumps`, `emit_canonical`, `dumps_force_strings`, `format`, `canonical_from_source` (plus `load`/`dump`) — with the same ten-field error envelope, against spec 0.8.1. Prefer it when you have no Rust toolchain, when no wheel exists for your platform, for embedding, or when you want an implementation you can audit in pure Python. The honest tradeoff: pure mode runs at Python speed, not the native extension's — no speed claims are made either way. There is no global backend flag and no silent fallback: you choose a backend by choosing which module you import.
+Pure mode implements the full public operation set — `loads`, `loads_strict`, `dumps`, `emit_canonical`, `dumps_force_strings`, `format`, `canonical_from_source` (plus `load`/`dump`) — with the same ten-field error envelope, against spec 0.9. Prefer it when you have no Rust toolchain, when no wheel exists for your platform, for embedding, or when you want an implementation you can audit in pure Python. The honest tradeoff: pure mode runs at Python speed, not the native extension's — no speed claims are made either way. There is no global backend flag and no silent fallback: you choose a backend by choosing which module you import.
 
-Since 0.8.1 the pure backend also ships as a real install artifact: the universal pure wheel `ktav-0.8.1-py3-none-any.whl` (same distribution name, same version) is published on PyPI alongside the native platform wheels. To install it, download/select the pure wheel (`py3-none-any`) from the release or PyPI files; `pip` prefers a matching platform wheel automatically when one exists. The pure wheel installs with no Rust toolchain, no compiler and no maturin, and provides exactly the `ktav.pure` backend — the native top-level functions then raise a clear `ImportError` pointing at `from ktav import pure`.
+Since 0.8.1 the pure backend also ships as a real install artifact: the universal pure wheel `ktav-0.9.0-py3-none-any.whl` (same distribution name, same version) is published on PyPI alongside the native platform wheels. To install it, download/select the pure wheel (`py3-none-any`) from the release or PyPI files; `pip` prefers a matching platform wheel automatically when one exists. The pure wheel installs with no Rust toolchain, no compiler and no maturin, and provides exactly the `ktav.pure` backend — the native top-level functions then raise a clear `ImportError` pointing at `from ktav import pure`.
 
 ## Windows native runtime
 
-The prepared 0.8.1 Windows wheels use the actual GNU/LLVM targets `x86_64-pc-windows-gnullvm` and `aarch64-pc-windows-gnullvm`, retaining the standard `win_amd64` and `win_arm64` wheel tags. Installing a matching wheel does not need Rust, LLVM or C build tools. The extension links the installed CPython stable ABI and Windows system/UCRT APIs; the interpreter and its own runtime dependencies are not bundled. Full original Cargo, Rust compiler, MinGW/libunwind and CPython import-interface source/licence materials are retained in `ktav/_third_party/NOTICE.json` inside the wheel. Preserve that resource when redistributing the package. This describes the prepared candidate, not a repair of historical published wheels.
+The prepared 0.9.0 Windows wheels use the actual GNU/LLVM targets `x86_64-pc-windows-gnullvm` and `aarch64-pc-windows-gnullvm`, retaining the standard `win_amd64` and `win_arm64` wheel tags. Installing a matching wheel does not need Rust, LLVM or C build tools. The extension links the installed CPython stable ABI and Windows system/UCRT APIs; the interpreter and its own runtime dependencies are not bundled. Full original Cargo, Rust compiler, MinGW/libunwind and CPython import-interface source/licence materials are retained in `ktav/_third_party/NOTICE.json` inside the wheel. Preserve that resource when redistributing the package. This describes the prepared candidate, not a repair of historical published wheels.
 
 ## Quick start
 
@@ -556,12 +556,12 @@ against the native Python structures this library returns.
 
 Two backends ship in this package. The **native** backend is the
 default: the top-level `ktav` API is a thin PyO3 wrapper around the
-Rust core (0.8.1). The **pure** backend, `ktav.pure`, is a complete
+Rust core (0.9.0). The **pure** backend, `ktav.pure`, is a complete
 parser and generator in pure Python — no compiled extension required.
 There is no global backend flag and no silent fallback: you choose a
 backend by importing it, and CI asserts byte-identical canonical
 output across both. The pure backend also ships as the universal pure
-wheel (`ktav-0.8.1-py3-none-any.whl`), published alongside the native
+wheel (`ktav-0.9.0-py3-none-any.whl`), published alongside the native
 platform wheels.
 
 ## Versioning

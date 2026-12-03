@@ -10,37 +10,46 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_rust_provenance.py"
 
-CHECKSUM = "7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5"
+VERSION = "0.9.0"
+REV = "c1d569f60b7f64fe94b5f022082a52c0bcac194e"
+URL = "https://github.com/ktav-lang/rust"
+LOCK_SOURCE = f"git+{URL}?rev={REV}#{REV}"
 
-SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 
-
-def manifest_text(ktav_req: str = ">=0.8.1, <0.9", version: str = "0.8.1") -> str:
-    return (
-        f'[package]\nname = "ktav-workspace"\nversion = "{version}"\n\n'
-        f'[dependencies]\nktav = "{ktav_req}"\n'
-    )
+def manifest_text(
+    version: str = VERSION,
+    rev: str | None = REV,
+    git: str | None = URL,
+) -> str:
+    dep = "ktav"
+    if git is not None or rev is not None:
+        inner = ", ".join(
+            part
+            for part in (
+                f'git = "{git}"' if git is not None else None,
+                f'rev = "{rev}"' if rev is not None else None,
+            )
+            if part is not None
+        )
+        dep = f"ktav = {{ {inner} }}"
+    return f'[package]\nname = "ktav-workspace"\nversion = "{version}"\n\n[dependencies]\n{dep}\n'
 
 
 def lock_text(
-    version: str = "0.8.1",
-    source: str = SOURCE,
-    checksum: str = CHECKSUM,
+    version: str = "0.9.0",
+    source: str = LOCK_SOURCE,
 ) -> str:
     return (
-        'version = 4\n\n[[package]]\nname = "ktav"\n'
-        f'version = "{version}"\nsource = "{source}"\nchecksum = "{checksum}"\n'
+        f'version = 4\n\n[[package]]\nname = "ktav"\nversion = "{version}"\nsource = "{source}"\n'
     )
 
 
-def run_checker(tmp_path: Path, manifest: str, lock: str | None):
+def run_checker(tmp_path: Path, manifest: str, lock: str | None, rev: str = REV):
     m = tmp_path / "Cargo.toml"
     m.write_text(manifest, encoding="utf-8")
-    cmd = [sys.executable, str(SCRIPT), "--cargo-manifest", str(m)]
+    cmd = [sys.executable, str(SCRIPT), "--cargo-manifest", str(m), "--expect-rev", rev]
     if lock is None:
         cmd += ["--cargo-lock", str(tmp_path / "Cargo.lock")]
     else:
@@ -61,28 +70,70 @@ def test_missing_lock_fails(tmp_path: Path) -> None:
 
 
 def test_wrong_lock_version_fails(tmp_path: Path) -> None:
-    r = run_checker(tmp_path, manifest_text(), lock_text(version="0.8.2"))
+    r = run_checker(tmp_path, manifest_text(), lock_text(version="0.9.1"))
     assert r.returncode != 0
 
 
-def test_wrong_source_fails(tmp_path: Path) -> None:
-    r = run_checker(tmp_path, manifest_text(), lock_text(source="registry+https://example.test"))
+def test_wrong_lock_source_fails(tmp_path: Path) -> None:
+    r = run_checker(
+        tmp_path,
+        manifest_text(),
+        lock_text(source=f"git+{URL}?rev={REV}#{'f' * 40}"),
+    )
     assert r.returncode != 0
 
 
-def test_wrong_checksum_fails(tmp_path: Path) -> None:
-    bad = "0" * 64
-    r = run_checker(tmp_path, manifest_text(), lock_text(checksum=bad))
+def test_registry_source_fails(tmp_path: Path) -> None:
+    r = run_checker(
+        tmp_path,
+        manifest_text(),
+        lock_text(source="registry+https://github.com/rust-lang/crates.io-index"),
+    )
     assert r.returncode != 0
 
 
-@pytest.mark.parametrize("req", ["=0.8.1", ">=0.8.1"])
-def test_wrong_public_range_fails(tmp_path: Path, req: str) -> None:
-    r = run_checker(tmp_path, manifest_text(ktav_req=req), lock_text())
+def test_wrong_manifest_rev_fails(tmp_path: Path) -> None:
+    r = run_checker(tmp_path, manifest_text(rev="a" * 40), lock_text(), rev="a" * 40)
+    assert r.returncode != 0
+
+
+def test_wrong_expected_rev_fails(tmp_path: Path) -> None:
+    r = run_checker(tmp_path, manifest_text(), lock_text(), rev="b" * 40)
+    assert r.returncode != 0
+
+
+def test_wrong_git_url_fails(tmp_path: Path) -> None:
+    r = run_checker(
+        tmp_path,
+        manifest_text(git="https://github.com/ktav-lang/rust-private"),
+        lock_text(),
+    )
+    assert r.returncode != 0
+
+
+def test_dependency_without_rev_fails(tmp_path: Path) -> None:
+    r = run_checker(tmp_path, manifest_text(rev=None), lock_text())
+    assert r.returncode != 0
+
+
+def test_dependency_as_plain_requirement_fails(tmp_path: Path) -> None:
+    text = (
+        f'[package]\nname = "ktav-workspace"\nversion = "{VERSION}"\n\n'
+        '[dependencies]\nktav = ">=0.9.0, <0.10"\n'
+    )
+    r = run_checker(tmp_path, text, lock_text())
     assert r.returncode != 0
 
 
 def test_manifest_without_package_version_fails(tmp_path: Path) -> None:
-    text = '[package]\nname = "ktav-workspace"\n\n[dependencies]\nktav = ">=0.8.1, <0.9"\n'
+    text = (
+        '[package]\nname = "ktav-workspace"\n\n'
+        f'[dependencies]\nktav = {{ git = "{URL}", rev = "{REV}" }}\n'
+    )
     r = run_checker(tmp_path, text, lock_text())
+    assert r.returncode != 0
+
+
+def test_wrong_package_version_fails(tmp_path: Path) -> None:
+    r = run_checker(tmp_path, manifest_text(version="0.9.1"), lock_text())
     assert r.returncode != 0
