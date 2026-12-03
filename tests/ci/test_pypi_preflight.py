@@ -20,7 +20,7 @@ pypi_preflight_mod = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(pypi_preflight_mod)
 
 fail_closed = pypi_preflight_mod.PypiCheckError
-VersionAbsent = pypi_preflight_mod.VersionAbsent
+VersionAbsentError = pypi_preflight_mod.VersionAbsentError
 
 VERSION = "0.9.0"
 DIGEST_A = "a" * 64
@@ -348,12 +348,11 @@ def test_raw_payload_duplicate_sha256_last_wins_fail_closed(tmp_path, capsys):
     dist = make_dist(tmp_path, {"ktav-0.9.0.tar.gz": blob})
     real_sha = sha(blob)
     raw = (
-        '{"info": {"version": "%s"}, '
-        '"urls": [{"filename": "ktav-0.9.0.tar.gz", '
-        '"digests": {"sha256": "%s", "sha256": "%s"}}]}'
-    ) % (VERSION, DIGEST_A, real_sha)
-    assert raw.count("sha256\"") == 2  # duplicated key, second one is the truth
-    with pytest.raises(fail_closed, match="not valid JSON"):
+        '{"info": {"version": "VERSION"}, "urls": [{"filename": "ktav-0.9.0.tar.gz", '
+        '"digests": {"sha256": "FIRST", "sha256": "LAST"}}]}'
+    ).replace("VERSION", VERSION).replace("FIRST", DIGEST_A).replace("LAST", real_sha)
+    assert json.loads(raw)["urls"][0]["digests"]["sha256"] == real_sha
+    with pytest.raises(fail_closed, match="duplicate JSON key: 'sha256'"):
         pypi_preflight_mod.pypi_preflight(dist, "ktav", VERSION, opener=fake_opener(raw))
     # No upload was staged for the poisoned file.
     assert "files to upload: none" not in capsys.readouterr().out

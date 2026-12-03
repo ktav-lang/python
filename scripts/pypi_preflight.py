@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Single implementation of the production PyPI preflight / post-upload
-checks and the out-of-checkout sdist consumer probe.
+"""Single implementation of the production PyPI release checks.
 
-This module is the ONLY source of that logic:
+This module implements the PyPI preflight / post-upload checks and the
+out-of-checkout sdist consumer probe, and is the ONLY source of that logic:
 
 * the release workflow (``release.yml``) calls the CLI entry points
   (``preflight``, ``post-upload``, ``consumer-probe``) — no inline copies;
@@ -36,7 +36,7 @@ class PypiCheckError(Exception):
     """Fail-closed condition: refuse to continue the release."""
 
 
-class VersionAbsent(Exception):
+class VersionAbsentError(Exception):
     """PyPI answered 404 — the version is not published yet (safe)."""
 
 
@@ -48,18 +48,15 @@ Opener = Callable[[str], object]
 
 
 def default_opener(url: str):
+    """Open ``url`` with a fixed User-Agent and the shared PyPI timeout."""
     req = urllib.request.Request(url, headers={"User-Agent": "ktav-release-check"})
     return urllib.request.urlopen(req, timeout=PYPI_TIMEOUT)
-
-
-class _HttpError404(Exception):
-    pass
 
 
 def _read_json(opener: Opener, url: str, not_found_is_absent: bool) -> dict:
     """Fetch ``url`` and return the parsed JSON payload.
 
-    With ``not_found_is_absent`` a 404 maps to :class:`VersionAbsent`
+    With ``not_found_is_absent`` a 404 maps to :class:`VersionAbsentError`
     ("new release"); any other HTTP error or payload problem fails closed.
     """
     try:
@@ -72,11 +69,11 @@ def _read_json(opener: Opener, url: str, not_found_is_absent: bool) -> dict:
             raw = resp.read()
     except urllib.error.HTTPError as exc:
         if not_found_is_absent and exc.code == 404:
-            raise VersionAbsent(f"{url}: HTTP 404 (version absent)") from exc
+            raise VersionAbsentError(f"{url}: HTTP 404 (version absent)") from exc
         raise PypiCheckError(
             f"PyPI API request failed with HTTP {exc.code}; refusing to continue (fail closed)"
         ) from exc
-    except VersionAbsent:
+    except VersionAbsentError:
         raise
     except PypiCheckError:
         raise
@@ -84,6 +81,7 @@ def _read_json(opener: Opener, url: str, not_found_is_absent: bool) -> dict:
         raise PypiCheckError(
             f"PyPI API request failed ({exc!r}); refusing to continue (fail closed)"
         ) from exc
+
     def _no_duplicate_keys(pairs):
         seen = set()
         out = {}
@@ -157,7 +155,7 @@ def validate_payload(version: str, data: dict, *, context: str = "") -> dict[str
 def fetch_remote_files(project: str, version: str, opener: Opener) -> dict[str, str]:
     """Return filename -> sha256 for ``version`` on PyPI.
 
-    Raises :class:`VersionAbsent` when PyPI answers 404 (new release).
+    Raises :class:`VersionAbsentError` when PyPI answers 404 (new release).
     """
     url = f"https://pypi.org/pypi/{project}/{version}/json"
     data = _read_json(opener, url, not_found_is_absent=True)
@@ -206,7 +204,7 @@ def pypi_preflight(
     local = hash_dist_dir(dist)
     try:
         remote = fetch_remote_files(project, version, opener)
-    except VersionAbsent:
+    except VersionAbsentError:
         print(f"{project} {version} is absent from PyPI (new release)")
         remote = {}
 
@@ -252,8 +250,8 @@ def run_preflight_cli(dist: str, project: str, version: str, output_path: str | 
     """CLI wrapper used by the release workflow."""
     try:
         result = pypi_preflight(dist, project, version)
-    except VersionAbsent as exc:  # defensive; preflight treats it as new release
-        print(f"unexpected VersionAbsent: {exc}", file=sys.stderr)
+    except VersionAbsentError as exc:  # defensive; preflight treats it as new release
+        print(f"unexpected VersionAbsentError: {exc}", file=sys.stderr)
         return 1
     except PypiCheckError as exc:
         print(f"PyPI pre-flight FAILED (fail closed): {exc}", file=sys.stderr)
@@ -299,6 +297,7 @@ def pypi_post_upload_verify(
 
 
 def run_post_upload_cli(dist: str, project: str, version: str) -> int:
+    """CLI wrapper: verify every uploaded file; exit nonzero on failure."""
     try:
         pypi_post_upload_verify(dist, project, version)
     except PypiCheckError as exc:
@@ -358,8 +357,7 @@ def consumer_probe(
     scratch: str | None = None,
     runner: Callable[..., object] = subprocess.run,
 ) -> dict[str, str]:
-    """Install ``sdist`` into a fresh venv under ``scratch`` (never inside
-    the checkout) and verify the installed native package.
+    """Verify the native package installed from ``sdist`` outside the checkout.
 
     The venv directory name (``venv-sdist``) is asserted against
     ``ktav.__file__`` so a checkout path leak fails the probe.
@@ -402,15 +400,16 @@ def consumer_probe(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse CLI arguments and dispatch to the selected subcommand."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "command", choices=["preflight", "post-upload", "consumer-probe"]
-    )
+    parser.add_argument("command", choices=["preflight", "post-upload", "consumer-probe"])
     parser.add_argument("--dist", default="dist")
     parser.add_argument("--project", default=DEFAULT_PROJECT)
     parser.add_argument("--version", required=True)
     parser.add_argument("--sdist", help="consumer-probe only: path to the sdist tarball")
-    parser.add_argument("--scratch", help="consumer-probe only: scratch directory (default: mkdtemp)")
+    parser.add_argument(
+        "--scratch", help="consumer-probe only: scratch directory (default: mkdtemp)"
+    )
     parser.add_argument("--output", help="preflight only: GitHub outputs file to append to")
     args = parser.parse_args(argv)
 
