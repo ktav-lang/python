@@ -44,8 +44,8 @@ FIELDS = (
 
 
 def test_version_markers() -> None:
-    assert pure.__version__ == "0.8.1"
-    assert pure.__spec_version__ == "0.8.1"
+    assert pure.__version__ == "0.9.0"
+    assert pure.__spec_version__ == "0.9"
 
 
 def test_public_surface_mirrors_the_native_module() -> None:

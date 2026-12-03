@@ -40,8 +40,31 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      # Read-only PR review artifact: regenerate the docs inside the CI
+      # workspace (never committed, never pushed) and upload the result
+      # BEFORE the drift check, so reviewers can take the freshly
+      # generated output from the artifact while the check below stays
+      # fail-closed against the committed files.
+      - name: Generate docs into the workspace for the PR artifact
+        if: github.event_name == 'pull_request'
+        run: node scripts/build-docs.mjs
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: generated-docs
+          path: |
+            README.md
+            CHANGELOG.md
+            docs/
+            examples/README.md
+            examples/README.ru.md
+            examples/README.zh.md
+
       - name: Generated docs are byte-identical to their source units
-        run: node scripts/build-docs.mjs --check
+        run: |
+          node scripts/build-docs.mjs --check
+          git diff --exit-code -- README.md CHANGELOG.md docs examples
 
   python-lint:
     name: Python lint + typecheck
@@ -76,9 +99,10 @@ jobs:
           reusable = YAML.load_file(path)
           triggers = reusable['on'] || reusable[true]
           abort 'missing workflow_call contract' unless triggers.fetch('workflow_call').fetch('inputs').fetch('source-ref').fetch('required')
+          pr_head = '${{ github.event.pull_request.head.sha }}'
           caller = YAML.load_file('.github/workflows/release-license-check.yml').fetch('jobs').fetch('musllinux-release')
           abort 'wrong release evidence caller' unless caller.fetch('uses') == path
-          abort 'release evidence source is not pinned' unless caller.fetch('with').fetch('source-ref').match?(/\A[0-9a-f]{40}\z/)
+          abort 'release evidence source must be the current PR head' unless caller.fetch('with').fetch('source-ref') == pr_head
           release = YAML.load_file('.github/workflows/release.yml').fetch('jobs')
           job = release.fetch('musllinux')
           abort 'release uses a different build path' unless job.fetch('uses') == path
@@ -89,15 +113,13 @@ jobs:
           native_triggers = native_workflow['on'] || native_workflow[true]
           abort 'missing native workflow contract' unless native_triggers.fetch('workflow_call').fetch('inputs').fetch('source-ref').fetch('required')
           targets = native_workflow.fetch('jobs').fetch('native').fetch('strategy').fetch('matrix').fetch('include').map { |item| item.fetch('target') }
-          windows_call = native_workflow.fetch('jobs').fetch('windows-gnu')
-          abort 'wrong native GNU release caller' unless windows_call.fetch('uses') == './.github/workflows/windows-gnu-pyo3-probe.yml' && windows_call.fetch('with').fetch('source-ref') == ('$' + '{{ inputs.source-ref }}')
-          gnu = YAML.load_file('.github/workflows/windows-gnu-pyo3-probe.yml')
-          gnu_targets = gnu.fetch('jobs').fetch('compatibility').fetch('strategy').fetch('matrix').fetch('include').map { |item| item.fetch('target') }
+          gnu_targets = native_workflow.fetch('jobs').fetch('windows-gnu').fetch('strategy').fetch('matrix').fetch('include').map { |item| item.fetch('target') }
+          abort 'Windows GNU release must cover both gnullvm CPUs' unless gnu_targets.sort == %w[aarch64-pc-windows-gnullvm x86_64-pc-windows-gnullvm].sort
           expected = %w[x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-gnullvm aarch64-pc-windows-gnullvm]
           abort 'incomplete combined native release target matrix' unless (targets + gnu_targets).sort == expected.sort
           caller = YAML.load_file('.github/workflows/release-license-check.yml').fetch('jobs').fetch('native-release')
           abort 'wrong native release evidence caller' unless caller.fetch('uses') == native_path
-          abort 'native evidence source is not pinned' unless caller.fetch('with').fetch('source-ref').match?(/\A[0-9a-f]{40}\z/)
+          abort 'native evidence source must be the current PR head' unless caller.fetch('with').fetch('source-ref') == pr_head
           native = release.fetch('native')
           abort 'production native build differs from CI' unless native.fetch('uses') == native_path
           abort 'production native source must follow caller commit' unless native.fetch('with').fetch('source-ref').include?('github.sha')
@@ -166,7 +188,7 @@ jobs:
       - name: Install test tooling
         run: python -m pip install --upgrade pip maturin pytest pytest-cov "tomli>=2.5.0; python_version < '3.11'"
       # Lock + provenance check before the native build compiles anything.
-      # The core is an IMMUTABLE git pin (Cargo.toml rev 8b6b45ff...);
+      # The core is an IMMUTABLE git pin (Cargo.toml rev c1d569f...);
       # the verification step below FAILS CLOSED on rev/version drift —
       # it never skips unconditionally.
       - name: Generate Cargo.lock (no --locked)
@@ -174,10 +196,10 @@ jobs:
       - name: Verify ktav core pin (rev/version, fail closed)
         shell: python
         run: |
-          import re, sys
+          import re, subprocess, sys
           from pathlib import Path
 
-          PIN = "8b6b45ffbd9e50e1588e8ab6b1ae5d422bbe8910"
+          PIN = "c1d569f60b7f64fe94b5f022082a52c0bcac194e"
           toml = Path("Cargo.toml").read_text(encoding="utf-8")
           m = re.search(r'rev\s*=\s*"([0-9a-f]{40})"', toml)
           if m is None:
@@ -201,6 +223,16 @@ jobs:
           if vm.group(1) != "0.9.0":
               sys.exit(f"Cargo.lock: expected ktav core 0.9.0, got {vm.group(1)}")
           print(f"ktav core pinned: rev {PIN}, version {vm.group(1)}")
+          tree = subprocess.run(
+              ["git", "-C", "spec", "rev-parse", "HEAD:versions/0.9/tests"],
+              capture_output=True, text=True, check=True,
+          ).stdout.strip()
+          CORPUS_TREE = "3946b170dede020b7229b92f1b21165f820015a8"
+          if tree != CORPUS_TREE:
+              sys.exit(
+                  f"spec corpus tree {tree} != pinned {CORPUS_TREE}"
+              )
+          print(f"spec corpus tree pinned: {tree}")
       - name: Build extension (release)
         run: maturin develop --release --locked
       - name: Pytest (both backends; conftest enforces the native scenario)
@@ -257,10 +289,10 @@ jobs:
           pure = open("packaging/pure/pyproject.toml", encoding="utf-8").read()
           cv = re.search(r'^version\s*=\s*"([^"]+)"', cargo, re.M).group(1)
           pv = re.search(r'^version\s*=\s*"([^"]+)"', pure, re.M).group(1)
-          if cv != pv or pv != "0.8.1":
+          if cv != pv or pv != "0.9.0":
               sys.exit(
                   f"version mismatch: Cargo.toml={cv!r} "
-                  f"packaging/pure={pv!r} expected 0.8.1"
+                  f"packaging/pure={pv!r} expected 0.9.0"
               )
       - name: Install ONLY pytest + build (no maturin, no Rust)
         run: python -m pip install --upgrade pip pytest build
@@ -297,14 +329,14 @@ jobs:
         shell: bash
         run: |
           set -e
-          [ -f "dist-pure/ktav-0.8.1-py3-none-any.whl" ] || {
+          [ -f "dist-pure/ktav-0.9.0-py3-none-any.whl" ] || {
             ls dist-pure; exit 1;
           }
       - name: Verify the pure wheel archive contents before install
         shell: bash
         run: |
           set -euo pipefail
-          wheel="dist-pure/ktav-0.8.1-py3-none-any.whl"
+          wheel="dist-pure/ktav-0.9.0-py3-none-any.whl"
           python scripts/check_pure_wheel_metadata.py "$wheel"
           listing="$(python -m zipfile -l "$wheel")"
           echo "$listing"
@@ -327,14 +359,14 @@ jobs:
         shell: bash
         run: |
           python -m venv .venv-pure
-          .venv-pure/Scripts/python -m pip install dist-pure/ktav-0.8.1-py3-none-any.whl
+          .venv-pure/Scripts/python -m pip install dist-pure/ktav-0.9.0-py3-none-any.whl
           echo "VENV_PY=$(pwd)/.venv-pure/Scripts/python" >> "$GITHUB_ENV"
         if: runner.os == 'Windows'
       - name: Install the pure wheel into a fresh venv (POSIX)
         shell: bash
         run: |
           python -m venv .venv-pure
-          .venv-pure/bin/python -m pip install dist-pure/ktav-0.8.1-py3-none-any.whl
+          .venv-pure/bin/python -m pip install dist-pure/ktav-0.9.0-py3-none-any.whl
           echo "VENV_PY=$(pwd)/.venv-pure/bin/python" >> "$GITHUB_ENV"
         if: runner.os != 'Windows'
       - name: Full corpus through ktav.pure from the installed pure wheel
@@ -342,7 +374,7 @@ jobs:
           PYTHONPATH: ""
         shell: bash
         run: |
-          "$VENV_PY" scripts/check_installed_pure.py spec/versions/0.8/tests
+          "$VENV_PY" scripts/check_installed_pure.py spec/versions/0.9/tests
       - name: Installed-wheel semantics (_core absent, native default refuses, version)
         env:
           PYTHONPATH: ""
@@ -351,7 +383,7 @@ jobs:
           "$VENV_PY" - <<'PY'
           import importlib.util
           import ktav
-          assert ktav.__version__ == "0.8.1", ktav.__version__
+          assert ktav.__version__ == "0.9.0", ktav.__version__
           assert importlib.util.find_spec("ktav._core") is None, (
               "pure wheel must not contain ktav._core"
           )

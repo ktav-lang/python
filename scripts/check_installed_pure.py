@@ -11,7 +11,7 @@ wrong § 8.5 counts, unknown fixture_flags, a backend that is not fully
 functional, or any blocked-native leak is a non-zero exit, never a skip.
 
 Usage: python scripts/check_installed_pure.py [spec-tests-dir]
-       (default: spec/versions/0.8/tests relative to the repo root)
+       (default: spec/versions/0.9/tests relative to the repo root)
 """
 
 from __future__ import annotations
@@ -235,7 +235,7 @@ def main() -> None:
     install_runtime_guards()
 
     spec_tests = (
-        Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "spec" / "versions" / "0.8" / "tests"
+        Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "spec" / "versions" / "0.9" / "tests"
     )
     if not spec_tests.is_dir():
         fail(f"spec corpus missing ({spec_tests}) — populate the submodule")
@@ -255,7 +255,7 @@ def main() -> None:
     if hasattr(ktav, "_core"):
         fail("scenario violated: ktav._core is importable")
 
-    if ktav_pure.__spec_version__ != "0.8.1":
+    if ktav_pure.__spec_version__ != "0.9":
         fail(f"unexpected pure spec version {ktav_pure.__spec_version__!r}")
 
     valid_dir = spec_tests / "valid"

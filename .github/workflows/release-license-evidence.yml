@@ -89,7 +89,6 @@ jobs:
         run: |
           set -euo pipefail
           cargo generate-lockfile
-          cargo update -p ktav --precise 0.8.1
           python scripts/check_rust_provenance.py
       - uses: taiki-e/install-action@v2
         with:

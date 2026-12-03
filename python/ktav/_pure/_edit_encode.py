@@ -218,17 +218,18 @@ def _reindent(doc: str, indent: str, eol: str) -> str:
     out: list[str] = []
     in_verbatim = False
     for i, line in enumerate(_rust_lines(doc)):
-        if line.startswith(_INDENT_UNIT):
-            line = line[len(_INDENT_UNIT) :]
-        verbatim_open = line.endswith("((")
-        verbatim_close = line.strip(" \t") == "))" and line != ""
+        verbatim_close = in_verbatim and line.strip(" \t") == "))" and line != ""
+        if not in_verbatim or verbatim_close:
+            if line.startswith(_INDENT_UNIT):
+                line = line[len(_INDENT_UNIT) :]
         if i > 0:
             out.append(eol)
-            if not (in_verbatim or line == ""):
+            if (not in_verbatim or verbatim_close) and line != "":
                 out.append(indent)
         out.append(line)
-        if verbatim_open:
-            in_verbatim = True
+        if not in_verbatim:
+            if line.endswith("(("):
+                in_verbatim = True
         elif verbatim_close:
             in_verbatim = False
     return "".join(out)

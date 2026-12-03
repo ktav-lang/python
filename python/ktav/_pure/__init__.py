@@ -1,6 +1,6 @@
 """Pure-Python Ktav backend.
 
-A full, dependency-free alternative parser and generator (spec 0.8.1).
+A full, dependency-free alternative parser and generator (spec 0.9).
 
 No Rust extension, WASM, or subprocess is loaded: everything here is
 plain Python. The public surface mirrors the native ``ktav._core``
@@ -13,9 +13,8 @@ binding exactly:
 - :func:`canonical_from_source` — ``emit_canonical(loads(text))``
   without materialising the value tree.
 - :func:`edit_value` / :func:`edit_value_segments` — lossless
-  source-value splice (source-edit 0.9; the version markers below keep
-  the released 0.8.1 values until the coordinated version bump).
-- :data:`__version__` / :data:`__spec_version__` — ``"0.8.1"``.
+  source-value splice (source-edit 0.9).
+- :data:`__version__` / :data:`__spec_version__` — ``"0.9.0"`` / ``"0.9"``.
 
 Errors are the same :class:`KtavError` /
 :class:`KtavDecodeError` / :class:`KtavEncodeError` classes with the
@@ -87,8 +86,8 @@ __all__ = [
     "rename_key_segments",
 ]
 
-__version__ = "0.8.1"
-__spec_version__ = "0.8.1"
+__version__ = "0.9.0"
+__spec_version__ = "0.9"
 
 
 def loads(s: str) -> Any:

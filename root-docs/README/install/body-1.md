@@ -14,7 +14,7 @@ If no wheel matches, install from source: the native extension is compiled with 
 For a universal wheel, install the existing `py3-none-any` artifact explicitly:
 
 ```
-pip install ./ktav-0.8.1-py3-none-any.whl
+pip install ./ktav-0.9.0-py3-none-any.whl
 ```
 
 Then select the pure API directly:
@@ -39,7 +39,7 @@ pip install ktav
 Для универсального wheel явно установите существующий артефакт `py3-none-any`:
 
 ```
-pip install ./ktav-0.8.1-py3-none-any.whl
+pip install ./ktav-0.9.0-py3-none-any.whl
 ```
 
 Затем явно выберите pure API:
@@ -64,7 +64,7 @@ pip install ktav
 如需通用 wheel，请显式安装现有的 `py3-none-any` 工件：
 
 ```
-pip install ./ktav-0.8.1-py3-none-any.whl
+pip install ./ktav-0.9.0-py3-none-any.whl
 ```
 
 然后显式选择 pure API：

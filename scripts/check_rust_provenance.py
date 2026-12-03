@@ -1,11 +1,14 @@
 """Fail-closed Rust provenance check for release builds.
 
 Proves, from the workspace alone, that a native build compiles against
-crates.io ``ktav`` at the expected version and checksum: the workspace
-``Cargo.toml`` pins the expected package version and the compatible public
-dependency range, and a generated ``Cargo.lock`` pins the exact ktav 0.8.1
-resolution. Deliberately does NOT read any Python ``__version__`` — the
-Rust core version is proven from the lock, not from host claims.
+the immutable pinned ``ktav`` core from ktav-lang/rust: the workspace
+``Cargo.toml`` pins the expected package version and the exact core
+git rev, and a generated ``Cargo.lock`` resolves ktav from that same
+pinned git source at the expected core version. The rev IS the core's
+identity — a crates.io checksum does not exist for a git source and is
+deliberately not asserted. Deliberately does NOT read any Python
+``__version__`` — the Rust core version is proven from the lock, not
+from host claims.
 
 No writes, no network, no subprocess. Stdlib on Python 3.11+; Python 3.9/3.10
 tooling uses the ``tomli`` backport.
@@ -22,10 +25,10 @@ if sys.version_info >= (3, 11):
 else:
     import tomli as tomllib
 
-DEFAULT_VERSION = "0.8.1"
-DEFAULT_CHECKSUM = "7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5"
-DEFAULT_REQUIREMENT = ">=0.8.1, <0.9"
-REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
+DEFAULT_VERSION = "0.9.0"
+DEFAULT_REV = "c1d569f60b7f64fe94b5f022082a52c0bcac194e"
+DEFAULT_CORE_VERSION = "0.9.0"
+REPO_URL = "https://github.com/ktav-lang/rust"
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -48,8 +51,8 @@ def main() -> None:
     """Run all checks; print what was verified on success."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expect-version", default=DEFAULT_VERSION)
-    parser.add_argument("--expect-checksum", default=DEFAULT_CHECKSUM)
-    parser.add_argument("--ktav-requirement", default=DEFAULT_REQUIREMENT)
+    parser.add_argument("--expect-rev", default=DEFAULT_REV)
+    parser.add_argument("--expect-core-version", default=DEFAULT_CORE_VERSION)
     parser.add_argument("--cargo-manifest", type=Path, default=REPO / "Cargo.toml")
     parser.add_argument("--cargo-lock", type=Path, default=REPO / "Cargo.lock")
     args = parser.parse_args()
@@ -62,34 +65,35 @@ def main() -> None:
     if package["version"] != args.expect_version:
         die(f"Cargo.toml package version {package['version']!r} != {args.expect_version!r}")
 
-    # 2. The public ktav dependency range must stay intact.
+    # 2. The ktav dependency must be the immutable git pin at the exact rev.
     deps = manifest.get("dependencies", {})
-    ktav_req = deps.get("ktav") if isinstance(deps, dict) else None
-    if isinstance(ktav_req, dict):
-        ktav_req = ktav_req.get("version")
-    if ktav_req != args.ktav_requirement:
-        die(f"Cargo.toml ktav requirement {ktav_req!r} != {args.ktav_requirement!r}")
+    ktav = deps.get("ktav") if isinstance(deps, dict) else None
+    if not isinstance(ktav, dict):
+        die("Cargo.toml has no inline-table ktav dependency")
+    git = ktav.get("git")
+    rev = ktav.get("rev")
+    if git != REPO_URL:
+        die(f"Cargo.toml ktav git URL {git!r} != {REPO_URL!r}")
+    if rev != args.expect_rev:
+        die(f"Cargo.toml ktav rev {rev!r} != {args.expect_rev!r}")
 
-    # 3. Cargo.lock pins the exact ktav source and checksum.
+    # 3. Cargo.lock resolves ktav from that same pinned git source.
     lock = load_toml(args.cargo_lock)
     entries = [p for p in lock.get("package", []) if p.get("name") == "ktav"]
     if len(entries) != 1:
         die(f"Cargo.lock has {len(entries)} ktav [[package]] entries, expected exactly 1")
     entry = entries[0]
-    for key, expected in (
-        ("version", args.expect_version),
-        ("source", REGISTRY_SOURCE),
-        ("checksum", args.expect_checksum),
-    ):
-        if entry.get(key) != expected:
-            die(f"Cargo.lock ktav {key} {entry.get(key)!r} != {expected!r}")
+    expected_source = f"git+{REPO_URL}?rev={args.expect_rev}#{args.expect_rev}"
+    if entry.get("source") != expected_source:
+        die(f"Cargo.lock ktav source {entry.get('source')!r} != {expected_source!r}")
+    if entry.get("version") != args.expect_core_version:
+        die(f"Cargo.lock ktav version {entry.get('version')!r} != {args.expect_core_version!r}")
 
     print(
         "rust provenance OK: "
         f"package version {args.expect_version}, "
-        f"ktav {args.ktav_requirement!r}, "
-        f"lock resolves ktav {args.expect_version} from crates.io "
-        f"(checksum {args.expect_checksum})"
+        f"ktav core pinned to {REPO_URL}@{args.expect_rev}, "
+        f"lock resolves ktav {args.expect_core_version} from that pinned source"
     )
 
 
