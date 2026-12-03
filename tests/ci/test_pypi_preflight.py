@@ -49,7 +49,7 @@ def fake_opener(payload) -> object:
             if isinstance(payload, Exception):
                 raise payload
             if isinstance(payload, (str, bytes)):
-                # Raw JSON payload — lets tests exercise duplicate keys,
+                # Raw JSON payload â€” lets tests exercise duplicate keys,
                 # exotic formatting, etc., exactly as PyPI would send it.
                 return payload.encode() if isinstance(payload, str) else payload
             return json.dumps(payload).encode()
@@ -80,8 +80,7 @@ def pypi_payload(files: dict[str, str], version: str = VERSION) -> dict:
     return {
         "info": {"version": version},
         "urls": [
-            {"filename": name, "digests": {"sha256": digest}}
-            for name, digest in files.items()
+            {"filename": name, "digests": {"sha256": digest}} for name, digest in files.items()
         ],
     }
 
@@ -93,9 +92,7 @@ def pypi_payload(files: dict[str, str], version: str = VERSION) -> dict:
 
 def test_new_release_404_uploads_everything(tmp_path, capsys):
     dist = make_dist(tmp_path, {"ktav-0.9.0.tar.gz": b"sdist"})
-    result = pypi_preflight_mod.pypi_preflight(
-        dist, "ktav", VERSION, opener=not_found_opener()
-    )
+    result = pypi_preflight_mod.pypi_preflight(dist, "ktav", VERSION, opener=not_found_opener())
     assert result["skip"] is False
     assert result["missing"] == ["ktav-0.9.0.tar.gz"]
     staged = Path(result["upload_dir"]) / "ktav-0.9.0.tar.gz"
@@ -241,9 +238,7 @@ def test_preflight_staged_copy_rehashed(tmp_path):
     # The staged upload copy is re-read and re-hashed; assert the staged
     # file's digest matches the source file byte-for-byte.
     dist = make_dist(tmp_path, {"ktav-0.9.0.tar.gz": b"sdist"})
-    result = pypi_preflight_mod.pypi_preflight(
-        dist, "ktav", VERSION, opener=not_found_opener()
-    )
+    result = pypi_preflight_mod.pypi_preflight(dist, "ktav", VERSION, opener=not_found_opener())
     staged = Path(result["upload_dir"]) / "ktav-0.9.0.tar.gz"
     assert sha(staged.read_bytes()) == sha(b"sdist")
 
@@ -342,15 +337,20 @@ def test_post_upload_missing_remote_file_fails_closed(tmp_path, capsys):
 
 def test_raw_payload_duplicate_sha256_last_wins_fail_closed(tmp_path, capsys):
     """A duplicated JSON key must fail closed even when the LAST occurrence
-    carries the true digest — plain last-wins parsing is no longer possible.
+    carries the true digest â€” plain last-wins parsing is no longer possible.
     Exercise the production preflight path with a raw JSON response body."""
     blob = b"real sdist bytes"
     dist = make_dist(tmp_path, {"ktav-0.9.0.tar.gz": blob})
     real_sha = sha(blob)
     raw = (
-        '{"info": {"version": "VERSION"}, "urls": [{"filename": "ktav-0.9.0.tar.gz", '
-        '"digests": {"sha256": "FIRST", "sha256": "LAST"}}]}'
-    ).replace("VERSION", VERSION).replace("FIRST", DIGEST_A).replace("LAST", real_sha)
+        (
+            '{"info": {"version": "VERSION"}, "urls": [{"filename": "ktav-0.9.0.tar.gz", '
+            '"digests": {"sha256": "FIRST", "sha256": "LAST"}}]}'
+        )
+        .replace("VERSION", VERSION)
+        .replace("FIRST", DIGEST_A)
+        .replace("LAST", real_sha)
+    )
     assert json.loads(raw)["urls"][0]["digests"]["sha256"] == real_sha
     with pytest.raises(fail_closed, match="duplicate JSON key: 'sha256'"):
         pypi_preflight_mod.pypi_preflight(dist, "ktav", VERSION, opener=fake_opener(raw))
@@ -382,9 +382,7 @@ def test_post_upload_non_200_fail_closed(tmp_path):
             return b"{}"
 
     with pytest.raises(fail_closed, match="HTTP 500"):
-        pypi_preflight_mod.pypi_post_upload_verify(
-            dist, "ktav", VERSION, opener=lambda url: Resp()
-        )
+        pypi_preflight_mod.pypi_post_upload_verify(dist, "ktav", VERSION, opener=lambda url: Resp())
 
 
 # ----------------------------------------------------------------------
@@ -399,7 +397,7 @@ def test_module_never_opens_real_urls(monkeypatch):
         raise AssertionError("real network access attempted")
 
     monkeypatch.setattr(pypi_preflight_mod.urllib.request, "urlopen", boom)
-    # default_opener must route through urlopen — mocked here proves the
+    # default_opener must route through urlopen â€” mocked here proves the
     # tests above (which inject their own openers) never hit the network.
     with pytest.raises(AssertionError):
         pypi_preflight_mod.default_opener("https://pypi.org/pypi/ktav/0.9.0/json")

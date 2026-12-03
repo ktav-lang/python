@@ -95,9 +95,7 @@ def _read_json(opener: Opener, url: str, not_found_is_absent: bool) -> dict:
     try:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
     except Exception as exc:
-        raise PypiCheckError(
-            f"PyPI API response is not valid JSON ({exc!r}); fail closed"
-        ) from exc
+        raise PypiCheckError(f"PyPI API response is not valid JSON ({exc!r}); fail closed") from exc
     if not isinstance(data, dict):
         raise PypiCheckError("PyPI API response is not a JSON object; fail closed")
     return data
@@ -127,12 +125,7 @@ def validate_payload(version: str, data: dict, *, context: str = "") -> dict[str
         name = entry.get("filename")
         digests = entry.get("digests")
         sha = digests.get("sha256") if isinstance(digests, dict) else None
-        if (
-            not isinstance(name, str)
-            or not isinstance(sha, str)
-            or not sha
-            or not name.strip()
-        ):
+        if not isinstance(name, str) or not isinstance(sha, str) or not sha or not name.strip():
             raise PypiCheckError(
                 f"{prefix}PyPI API 'urls' entry lacks filename/sha256 ({entry!r}); fail closed"
             )
@@ -145,9 +138,7 @@ def validate_payload(version: str, data: dict, *, context: str = "") -> dict[str
         # twice — ambiguous state; fail closed even when both entries
         # carry the same digest.
         if name in remote:
-            raise PypiCheckError(
-                f"{prefix}PyPI API 'urls' repeats filename {name!r}; fail closed"
-            )
+            raise PypiCheckError(f"{prefix}PyPI API 'urls' repeats filename {name!r}; fail closed")
         remote[name] = sha
     return remote
 
@@ -290,9 +281,7 @@ def pypi_post_upload_verify(
     if failed:
         for name, local_sha, remote_sha in failed:
             print(f"MISMATCH {name}: local={local_sha} remote={remote_sha}")
-        raise PypiCheckError(
-            "uploaded files do not all match PyPI's recorded sha256; fail closed"
-        )
+        raise PypiCheckError("uploaded files do not all match PyPI's recorded sha256; fail closed")
     print("all uploaded files verified byte-identical on PyPI by sha256")
 
 
