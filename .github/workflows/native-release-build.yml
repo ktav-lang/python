@@ -404,6 +404,19 @@ jobs:
               raise SystemExit('actual retained GNU runtime objects differ from reviewed source grants')
           record = {'target': target, 'sdk_inputs': len(selected), 'retained_runtime_objects': len(retained), 'original_materials': len(json.loads((evidence / 'NOTICE.json').read_bytes())['non_cargo_runtimes'][0]['original_materials']), 'scope': 'Retained-input and exact wheel notice gate passed for the production 0.9 Windows GNU candidate.'}
           (evidence / 'retained-input-gate.json').write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
+      # Same release role as the other native producers: the wheel is
+      # uploaded ONLY after the full source/grant/consumer gate above.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-native-${{ matrix.label }}
+          path: dist/*.whl
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-license-evidence-${{ matrix.label }}
+          path: ${{ runner.temp }}/native-gnu-license-evidence/
+          if-no-files-found: warn
 
   native:
     name: Native release wheel (${{ matrix.label }})
