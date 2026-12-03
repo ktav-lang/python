@@ -324,7 +324,11 @@ def main() -> None:
                 fail(f"missing diagnostic location: {json_file}")
             if location is not None:
                 span = error.span
-                if error.line != location["line"] or span is None or span["start"] != location["start"]:
+                if (
+                    error.line != location["line"]
+                    or span is None
+                    or span["start"] != location["start"]
+                ):
                     fail(f"incorrect source location: {ktav_file}")
                 end = span["end"]
                 if not span["start"] < end <= len(raw):

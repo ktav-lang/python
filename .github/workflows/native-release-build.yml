@@ -357,6 +357,8 @@ jobs:
           import hashlib
           import json
           import os
+          import re
+          import shutil
           import subprocess
           import sys
           import zipfile
@@ -373,6 +375,7 @@ jobs:
           if packaged != augmented:
               raise SystemExit('wheel notice resource differs from the augmented notice')
           native_inputs = json.loads((evidence / 'link-input-fingerprints.json').read_bytes())
+          expected = policy['targets'][target]
           selected = []
           python_libraries = []
           marker = 'llvm-mingw-20261020-ucrt-x86_64/'
@@ -384,16 +387,22 @@ jobs:
                   selected.append({'path': path.split(marker, 1)[1], 'size': item['bytes'], 'sha256': item['sha256']})
               elif path.endswith('/python3.lib'):
                   python_libraries.append(item)
-          expected_inputs = policy['targets'][target]['selected_inputs']
-          by_path = {item['path']: item for item in selected}
-          for item in expected_inputs:
-              found = by_path.get(item['path'])
-              if found is None or found['sha256'] != item['sha256'] or found['size'] != item['size']:
-                  raise SystemExit('reviewed SDK static input differs: ' + item['path'])
-          lib_expect = policy['targets'][target]['cpython_import_library']
-          if len(python_libraries) != 1 or python_libraries[0]['sha256'] != lib_expect['sha256']:
-              raise SystemExit('CPython import library binding differs')
-          record = {'target': target, 'sdk_inputs_bound': len(selected), 'python_import_library_bound': True, 'retained_originals': len(list((evidence / 'runtime-originals').iterdir())), 'scope': 'Retained-input and exact wheel notice gate passed for the production 0.9 Windows GNU candidate.'}
+              else:
+                  cargo = r'/target/' + re.escape(target) + r'/release/deps/'
+                  host = 'aarch64' if target.startswith('aarch64-') else 'x86_64'
+                  rust = r'/[.]rustup/toolchains/1[.]99[.]1-' + host + r'-pc-windows-msvc/lib/rustlib/' + re.escape(target) + r'/lib/'
+                  if not (re.search(cargo + r'_core[.][^/]+[.]rcgu[.]o$', path) or re.search(cargo + r'rustc[^/]+/libstd-[0-9a-f]+[.]rlib$', path) or re.search(rust + r'libcompiler_builtins-[0-9a-f]+[.]rlib$', path)):
+                      raise SystemExit('native linker input outside reviewed Rust/SDK/CPython boundary')
+          if sorted(selected, key=lambda item: item['path']) != expected['sdk_inputs'] or len(python_libraries) != 1 or python_libraries[0]['sha256'] != expected['cpython_import_library']['sha256'] or python_libraries[0]['bytes'] != expected['cpython_import_library']['bytes']:
+              raise SystemExit('actual SDK/CPython import-library bytes differ')
+          retained = set()
+          for line in (evidence / 'native-link.map').read_bytes().splitlines():
+              match = re.match(rb'^[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+\d+\s{2,}(.+):\([^\r\n]*\)\s*$', line)
+              if match and b'.rcgu.o' not in match[1]:
+                  retained.add(match[1].decode('utf-8').replace(chr(92), '/').rsplit('/', 1)[-1])
+          if retained != set(expected['retained_objects']):
+              raise SystemExit('actual retained GNU runtime objects differ from reviewed source grants')
+          record = {'target': target, 'sdk_inputs': len(selected), 'retained_runtime_objects': len(retained), 'original_materials': len(json.loads((evidence / 'NOTICE.json').read_bytes())['non_cargo_runtimes'][0]['original_materials']), 'scope': 'Retained-input and exact wheel notice gate passed for the production 0.9 Windows GNU candidate.'}
           (evidence / 'retained-input-gate.json').write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
 
   native:
