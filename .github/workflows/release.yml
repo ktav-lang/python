@@ -55,6 +55,43 @@ jobs:
           command: sdist
           args: --out dist
 
+      - name: Assert the artifact is exactly one sdist and record its sha256
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Exactly one distribution file must come out of the sdist build:
+          # the ktav 0.9.0 tar.gz. Anything else means the build swept in
+          # unexpected output and the artifact cannot be bound to a single
+          # checksum.
+          count="$(ls dist | wc -l)"
+          test "$count" -eq 1 || { echo "expected exactly one file in dist:"; ls dist; exit 1; }
+          test -f dist/ktav-0.9.0.tar.gz || { echo "missing dist/ktav-0.9.0.tar.gz:"; ls dist; exit 1; }
+          sha256sum dist/ktav-0.9.0.tar.gz
+          # SHA256 sidecar rides INSIDE dist, so the wheels-sdist artifact
+          # (uploaded with path: dist) carries archive + checksum together
+          # and the release job can prove it publishes the EXACT tested file.
+          sha256sum dist/ktav-0.9.0.tar.gz | cut -d' ' -f1 > dist/sdist-sha256.txt
+
+      - name: Install the EXACT built sdist in a clean venv outside the checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdist="$PWD/dist/ktav-0.9.0.tar.gz"
+          test -f "$sdist"
+          # The whole check runs from a scratch directory OUTSIDE the
+          # checkout tree; the venv gets ktav ONLY from the sdist file path —
+          # never from the checkout as a package source. (--no-index is not
+          # used on purpose: building the sdist needs maturin from the index,
+          # but the ktav package itself can only come from the sdist file.)
+          scratch="$(mktemp -d)"
+          cd "$scratch"
+          # The probe (venv creation, install of the EXACT sdist file path,
+          # installed-package assertions) lives in scripts/pypi_preflight.py
+          # and is shared verbatim with the PR CI job.
+          python "$GITHUB_WORKSPACE/scripts/pypi_preflight.py" consumer-probe \
+            --sdist "$sdist" \
+            --version "0.9.0"
+
       - uses: actions/upload-artifact@v7
         with:
           name: wheels-sdist
@@ -317,11 +354,67 @@ jobs:
           # Not a distribution file — keep it out of the PyPI upload.
           rm dist/pure-wheel-sha256.txt
 
+      - name: Re-verify the downloaded sdist against the tested sha256
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdist="dist/ktav-0.9.0.tar.gz"
+          test -f "$sdist" || { ls dist; exit 1; }
+          # Cross-job checksum equality rides on artifact integrity
+          # (upload/download of the `wheels-sdist` artifact); assert the
+          # published sdist is the EXACT file that was built, size-checked
+          # and install-tested in the sdist job.
+          echo "sdist sha256 (downloaded): $(sha256sum "$sdist")"
+          cat dist/sdist-sha256.txt
+          recorded="$(cut -d' ' -f1 dist/sdist-sha256.txt)"
+          actual="$(sha256sum "$sdist" | cut -d' ' -f1)"
+          test "$recorded" = "$actual" || {
+            echo "downloaded sdist does not match the tested sha256"; exit 1;
+          }
+          # Not a distribution file — keep it out of the PyPI upload.
+          rm dist/sdist-sha256.txt
+
+      # Single-source implementation: scripts/pypi_preflight.py is shared
+      # verbatim with the PR CI regression tests
+      # (tests/ci/test_pypi_preflight.py) — keep no logic inline here.
+      - name: PyPI pre-flight — hash-checked idempotency (fail closed)
+        id: pypi-preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/pypi_preflight.py preflight \
+            --dist dist \
+            --project ktav \
+            --version "${GITHUB_REF_NAME#v}" \
+            --output "$GITHUB_OUTPUT"
+
       - name: Publish to PyPI
+        if: steps.pypi-preflight.outputs.skip != 'true'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist
-          skip-existing: true
+          # Upload ONLY the files the pre-flight proved absent from PyPI;
+          # an empty upload-dir here is impossible (skip=true would have
+          # short-circuited this step).
+          packages-dir: ${{ steps.pypi-preflight.outputs.upload-dir }}
+          # Deliberately NOT skip-existing: idempotent re-runs are decided
+          # by the sha256 pre-flight above, so an existing file with a
+          # different digest can never be silently accepted — and a race
+          # (file appearing after pre-flight) fails the upload, which is
+          # the safe outcome.
+          skip-existing: false
+          verify-metadata: true
+
+      - name: PyPI post-upload verification of every published digest
+        if: steps.pypi-preflight.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Same single-source implementation as the pre-flight above;
+          # unit-tested in tests/ci/test_pypi_preflight.py.
+          python scripts/pypi_preflight.py post-upload \
+            --dist dist \
+            --project ktav \
+            --version "${GITHUB_REF_NAME#v}"
 
   # ------------------------------------------------------------------
   # GitHub Release — pulls notes from the matching `## [vX.Y.Z]`
@@ -360,6 +453,18 @@ jobs:
             echo "$notes"
             echo "__END_NOTES__"
           } >> "$GITHUB_OUTPUT"
+
+      # Drop ONLY the sdist checksum sidecar from the release assets;
+      # pure-wheel-sha256.txt is an intentionally published checksum
+      # asset and must survive (a bare `rm -f dist/*.txt` deleted it).
+      - name: Drop the sdist checksum sidecar from the release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f dist/sdist-sha256.txt
+          test -f dist/pure-wheel-sha256.txt || {
+            echo "pure-wheel-sha256.txt missing; refusing to publish without it"; ls dist; exit 1;
+          }
 
       - uses: softprops/action-gh-release@v3
         with:
