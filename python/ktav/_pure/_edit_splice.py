@@ -204,7 +204,13 @@ def apply_edit(source: str, segments: list[str], replacement: Any) -> str:
     frm, prefix, new_body = plan
     result = source[:frm] + prefix + new_body + source[b1:]
     result = _layout_adjust(
-        source, result, root, segments, replacement, (frm, b1, len(prefix) + len(new_body))
+        source,
+        result,
+        root,
+        segments,
+        replacement,
+        (frm, b1, len(prefix) + len(new_body)),
+        raw_pair=existing_raw,
     )
 
     try:

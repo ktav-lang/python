@@ -26,7 +26,7 @@ else:
     import tomli as tomllib
 
 DEFAULT_VERSION = "0.9.0"
-DEFAULT_REV = "c1d569f60b7f64fe94b5f022082a52c0bcac194e"
+DEFAULT_REV = "125daa50887cd38426ab504c6886588b5a9a1bc5"
 DEFAULT_CORE_VERSION = "0.9.0"
 REPO_URL = "https://github.com/ktav-lang/rust"
 

@@ -32,6 +32,7 @@ from ._keys import find_unescaped_colon, process_escapes
 from ._text import WS_CHARS, WS_INLINE_CHARS
 from .errors import KtavDecodeError
 from .parser import parse_document
+from .writer import _needs_raw_marker
 
 __all__ = ["_layout_adjust", "_requires_block"]
 
@@ -45,6 +46,7 @@ def _layout_adjust(
     splice: tuple[int, int, int],
     *,
     trim_owner_trailing: bool = False,
+    raw_pair: bool = False,
 ) -> str:
     frm, to, inserted = splice
     owner = _inline_owner(source, root, path, frm, trim_owner_trailing)
@@ -61,7 +63,7 @@ def _layout_adjust(
         return candidate
     old_width = len(_physical_line(source, frm))
     limit = max(old_width, 100)
-    force = _requires_block(replacement, 0)
+    force = _requires_block(replacement, 0, raw_pair)
     if not force and len(_physical_line(candidate, frm)) <= limit:
         return candidate
     indent = _line_indent(source, start)
@@ -145,13 +147,13 @@ def _inline_owner(
     return None
 
 
-def _requires_block(value: Any, depth: int) -> bool:
+def _requires_block(value: Any, depth: int, raw_pair: bool = False) -> bool:
     if depth > MAX_INLINE_DEPTH:
         raise _unsupported("replacement nesting exceeds inline depth limit (128)")
     if isinstance(value, str):
         if "\n" in value or "\r" in value:
             return True
-        encoded = _encode_inline(value, False)
+        encoded = _encode_inline(value, not raw_pair and _needs_raw_marker(value))
         escapes = 0
         i = 0
         while i < len(encoded):
@@ -193,6 +195,8 @@ def _expand(
         part = seg.strip(WS_INLINE_CHARS)
         if not part:
             continue
+        if is_object and part.startswith("##"):
+            return None
         offset = start + (len(seg) - len(seg.lstrip(WS_INLINE_CHARS)))
         touched = offset < changed[1] and offset + len(part) > changed[0]
         if is_object:

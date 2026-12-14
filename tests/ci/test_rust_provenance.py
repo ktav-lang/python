@@ -13,7 +13,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_rust_provenance.py"
 
 VERSION = "0.9.0"
-REV = "c1d569f60b7f64fe94b5f022082a52c0bcac194e"
+REV = "125daa50887cd38426ab504c6886588b5a9a1bc5"
 URL = "https://github.com/ktav-lang/rust"
 LOCK_SOURCE = f"git+{URL}?rev={REV}#{REV}"
 

@@ -153,7 +153,7 @@ jobs:
       - name: Install test tooling
         run: python -m pip install --upgrade pip maturin pytest pytest-cov "tomli>=2.5.0; python_version < '3.11'"
       # Lock + provenance check before the native build compiles anything.
-      # The core is an IMMUTABLE git pin (Cargo.toml rev c1d569f...);
+      # The core is an IMMUTABLE git pin (Cargo.toml rev 125daa5...);
       # the verification step below FAILS CLOSED on rev/version drift —
       # it never skips unconditionally.
       - name: Generate Cargo.lock (no --locked)
@@ -164,7 +164,7 @@ jobs:
           import re, subprocess, sys
           from pathlib import Path
 
-          PIN = "c1d569f60b7f64fe94b5f022082a52c0bcac194e"
+          PIN = "125daa50887cd38426ab504c6886588b5a9a1bc5"
           toml = Path("Cargo.toml").read_text(encoding="utf-8")
           m = re.search(r'rev\s*=\s*"([0-9a-f]{40})"', toml)
           if m is None:
@@ -192,7 +192,7 @@ jobs:
               ["git", "-C", "spec", "rev-parse", "HEAD:versions/0.9/tests"],
               capture_output=True, text=True, check=True,
           ).stdout.strip()
-          CORPUS_TREE = "3946b170dede020b7229b92f1b21165f820015a8"
+          CORPUS_TREE = "a6dd5b4cb5cfcebcd117499f4f628e987ee9b77e"
           if tree != CORPUS_TREE:
               sys.exit(
                   f"spec corpus tree {tree} != pinned {CORPUS_TREE}"
