@@ -257,7 +257,7 @@ def _standalone(
         standalone_parses = parse_document(line)
     except KtavDecodeError:
         standalone_parses = None
-    if standalone_parses is not None and _same(standalone_parses, expected):
+    if not raw and standalone_parses is not None and _same(standalone_parses, expected):
         return part
     if raw:
         try:

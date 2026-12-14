@@ -47,7 +47,8 @@ _QUOTES = "\"'`"
 class ScanError(Exception):
     """A scan-level failure (bad escape / unterminated)."""
 
-    def __init__(self, kind: str) -> None:
+    def __init__(self, kind: str, offset: int = 0) -> None:
+        self.offset = offset
         super().__init__(kind)
         self.kind = kind  # "bad-escape:<seq>" | "unterminated"
 
@@ -88,7 +89,7 @@ def _scan_body(
             try:
                 _, length = _scan_escape(s, j)
             except ValueError as exc:
-                raise ScanError("bad-escape:" + str(exc.args[0])) from exc
+                raise ScanError("bad-escape:" + str(exc.args[0]), j) from exc
             j += length
             continue
         if in_key and seg_start and c in _QUOTES:
@@ -235,6 +236,12 @@ def _run_gate(text: str, line: int, line_text: str, span: dict[Any, Any], depth:
     try:
         closer = _scan_body(text, 1, close_c, open_c == "{", True, None, depth)
     except ScanError as err:
+        if err.kind.startswith("bad-escape:"):
+            start = span["end"] - len(text[err.offset :].encode("utf-8"))
+            seq = err.kind[len("bad-escape:") :]
+            width = 1 if err.offset + 1 == len(text) else len(seq.encode("utf-8"))
+            if start >= span["start"]:
+                span = {"start": start, "end": min(start + width, span["end"])}
         _emit_scan_error(err, line, line_text, span)
         raise AssertionError("unreachable") from err  # pragma: no cover
     if closer is None:

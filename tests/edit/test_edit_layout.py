@@ -29,6 +29,16 @@ def check(api: Any, source: str, path: list[str], replacement: Any, expected: st
 
 
 @pytest.mark.parametrize("api", APIS)
+def test_shared_key_order(api: Any) -> None:
+    root = Path(__file__).resolve().parents[2]
+    fixture = root / "spec/versions/0.9/regressions/edit.json"
+    rows = json.loads(fixture.read_text(encoding="utf-8"))["order"]
+    assert len(rows) == 2
+    for source, path, expected in rows:
+        check(api, source, path.split("."), {"b": 2, "a": 1}, expected)
+
+
+@pytest.mark.parametrize("api", APIS)
 def test_shared_escape_thresholds(api: Any) -> None:
     root = Path(__file__).resolve().parents[2]
     fixture = root / "spec/versions/0.9/regressions/layout_wire.json"
