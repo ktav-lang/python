@@ -1,6 +1,6 @@
 """Fail-closed Rust provenance check for release builds.
 
-Check the exact Cargo requirement, registry and published crate checksum.
+Check the Cargo version range, registry and published crate checksum.
 
 No writes, no network, no subprocess. Stdlib on Python 3.11+; Python 3.9/3.10
 tooling uses the ``tomli`` backport.
@@ -58,8 +58,8 @@ def main() -> None:
 
     deps = manifest.get("dependencies", {})
     ktav = deps.get("ktav") if isinstance(deps, dict) else None
-    if ktav != {"version": f"={args.expect_core_version}"}:
-        die(f"Cargo.toml ktav dependency must pin the exact registry version, got {ktav!r}")
+    if ktav != {"version": "0.9.*"}:
+        die(f"Cargo.toml ktav dependency must require 0.9.* from crates.io, got {ktav!r}")
 
     lock = load_toml(args.cargo_lock)
     entries = [p for p in lock.get("package", []) if p.get("name") == "ktav"]

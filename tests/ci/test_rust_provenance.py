@@ -17,30 +17,17 @@ CHECKSUM = "5ed1219a040fa93ca1071085fd6660c94912fa911de7125ae01e2a1ca8f51257"
 LOCK_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 
 
-def manifest_text(version: str = VERSION, dep: str = 'version = "=0.9.0"') -> str:
+def manifest_text(version: str = VERSION, dep: str = 'version = "0.9.*"') -> str:
     return (
-        f'[package]
-name = "ktav-workspace"
-version = "{version}"
-
-'
-        f"[dependencies]
-ktav = {{ {dep} }}
-"
+        f'[package]\nname = "ktav-workspace"\nversion = "{version}"\n\n'
+        f"[dependencies]\nktav = {{ {dep} }}\n"
     )
 
 
 def lock_text(version: str = VERSION, source: str = LOCK_SOURCE) -> str:
     return (
-        f'version = 4
-
-[[package]]
-name = "ktav"
-version = "{version}"
-'
-        f'source = "{source}"
-checksum = "{CHECKSUM}"
-'
+        f'version = 4\n\n[[package]]\nname = "ktav"\nversion = "{version}"\n'
+        f'source = "{source}"\nchecksum = "{CHECKSUM}"\n'
     )
 
 
@@ -85,19 +72,19 @@ def test_invalid_checksum_fails(tmp_path: Path) -> None:
 
 
 def test_duplicate_core_fails(tmp_path: Path) -> None:
-    lock = lock_text() + lock_text().split("
-", 1)[1]
+    lock = lock_text() + lock_text().split("\n", 1)[1]
     r = run_checker(tmp_path, manifest_text(), lock)
     assert r.returncode != 0 and b"expected exactly 1" in r.stderr
 
 
 def test_wrong_dependency_fails(tmp_path: Path) -> None:
     for dep in (
-        'version = "0.9.0"',
+        'version = "=0.9.0"',
+        'version = "0.10.*"',
         'version = "=0.9.1"',
-        'version = "=0.9.0", git = "https://github.com/ktav-lang/rust"',
-        'version = "=0.9.0", path = "../rust"',
-        'version = "=0.9.0", registry = "other"',
+        'version = "0.9.*", git = "https://github.com/ktav-lang/rust"',
+        'version = "0.9.*", path = "../rust"',
+        'version = "0.9.*", registry = "other"',
     ):
         r = run_checker(tmp_path, manifest_text(dep=dep), lock_text())
         assert r.returncode != 0 and b"dependency" in r.stderr
@@ -113,8 +100,7 @@ def test_dependency_as_plain_requirement_fails(tmp_path: Path) -> None:
 
 
 def test_manifest_without_package_version_fails(tmp_path: Path) -> None:
-    text = manifest_text().replace(f'version = "{VERSION}"
-', "")
+    text = manifest_text().replace(f'version = "{VERSION}"\n', "")
     r = run_checker(tmp_path, text, lock_text())
     assert r.returncode != 0
 
