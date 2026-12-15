@@ -182,9 +182,9 @@ def apply_edit(source: str, segments: list[str], replacement: Any) -> str:
         elif slot_kind == "pair" and existing_raw and not isinstance(replacement, str):
             plan = (a + 1, ws_raw, _inline_body(replacement, False))
         else:
-            body = _inline_body(replacement, not existing_raw)
-            gap = " " if not existing_raw and b0 == a + 1 and body.startswith(":") else ""
-            plan = (b0, gap, body)
+            encoded = _inline_body(replacement, not existing_raw)
+            gap = " " if not existing_raw and b0 == a + 1 and encoded.startswith(":") else ""
+            plan = (b0, gap, encoded)
     elif slot_kind == "block":
         plan = _block_replacement(replacement, pc, a, b0, ws_pair_block)
     else:

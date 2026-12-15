@@ -224,7 +224,7 @@ def _reindent(doc: str, indent: str, eol: str) -> str:
             # The writer emits stripped content without structural indentation.
             out.append(eol)
             if line:
-                out.extend((indent, _INDENT_UNIT * len(containers), line))
+                out.extend((indent, _INDENT_UNIT * (len(containers) + 1), line))
             continue
         data = closer == "))" and token != closer
         if closer:
