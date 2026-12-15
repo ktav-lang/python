@@ -236,6 +236,11 @@ jobs:
               )
       - name: Install ONLY pytest + build (no maturin, no Rust)
         run: python -m pip install --upgrade pip pytest build
+      - name: Portable spec regressions (pure)
+        shell: bash
+        run: |
+          python -I tests/portable09.py "$RUNNER_TEMP/portable09.json"
+          python tests/run_portable09.py "$RUNNER_TEMP/portable09.json"
       - name: Pytest (conformance both-backends + pure package, no _core)
         run: python -m pytest tests/test_conformance.py tests/pure tests/edit -v
 
