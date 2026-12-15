@@ -216,22 +216,32 @@ def _render_compound_body(v: Any) -> str:
 
 def _reindent(doc: str, indent: str, eol: str) -> str:
     out: list[str] = []
-    in_verbatim = False
+    containers: list[str] = []
+    closer = ""
     for i, line in enumerate(_rust_lines(doc)):
-        verbatim_close = in_verbatim and line.strip(WS_INLINE_CHARS) == "))" and line != ""
-        if (not in_verbatim or verbatim_close) and line.startswith(_INDENT_UNIT):
-            line = line[len(_INDENT_UNIT) :]
+        token = line.strip(WS_INLINE_CHARS)
+        data = closer == "))" and token != closer
+        if closer:
+            if token == closer:
+                closer = ""
+        else:
+            if containers and containers[-1] == "{" and token != "}":
+                colon = find_unescaped_colon(token)
+                if colon is not None:
+                    token = token[colon + 1 :].lstrip(WS_INLINE_CHARS)
+            if token in ("(", "(("):
+                closer = ")" * len(token)
+            elif token in ("{", "["):
+                containers.append(token)
+            elif token in ("}", "]") and containers:
+                containers.pop()
+        if not data:
+            line = line.removeprefix(_INDENT_UNIT)
         if i > 0:
             out.append(eol)
-            if (not in_verbatim or verbatim_close) and line != "":
+            if not data and line:
                 out.append(indent)
         out.append(line)
-        if not in_verbatim and line.endswith("(("):
-            colon = find_unescaped_colon(line)
-            body = line if colon is None else line[colon + 1 :]
-            in_verbatim = body.lstrip(WS_INLINE_CHARS) == "(("
-        elif verbatim_close:
-            in_verbatim = False
     return "".join(out)
 
 

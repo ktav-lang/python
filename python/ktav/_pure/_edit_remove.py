@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from ._edit_common import (
-    _inline_segments,
     _detect_eol,
+    _inline_segments,
     _not_found,
     _parse_index,
     _physical_line_span,

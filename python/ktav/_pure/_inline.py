@@ -24,13 +24,11 @@ from __future__ import annotations
 from typing import Any, Union
 
 from ._keys import (
+    _empty_key,
     _quoted_span_end,
     _scan_escape,
-    check_key,
-    decode_key_segment,
     find_unescaped_colon,
     process_escapes,
-    split_key_path,
 )
 from ._text import is_inline_whitespace, trim_inline
 from .errors import raise_decode
@@ -330,7 +328,8 @@ def _build_object(
         rest = segment[scan + 1 :]
         raw_marker = rest.startswith(":")
         key_trimmed = trim_inline(key_raw)
-        _check_inline_key(key_trimmed, line, line_text, span)
+        if not key_trimmed:
+            _empty_key(line, line_text, span)
         value_out: Value
         if raw_marker:
             value_out, _ = process_escapes(trim_inline(rest[1:]), line, line_text, span)
@@ -346,29 +345,6 @@ def _build_object(
                 value_out = classify_inline_scalar(body, line, line_text, span, strict)
         insert_value(result, key_trimmed, value_out, line, line_text, span)
     return result
-
-
-def _check_inline_key(key_trimmed: str, line: int, line_text: str, span: dict[Any, Any]) -> None:
-    validity = check_key(key_trimmed)
-    if validity == "empty":
-        raise_decode(
-            "EmptyKey",
-            line,
-            line_text,
-            span,
-            f"Empty key at line {line}",
-        )
-    if validity == "invalid":
-        raise_decode(
-            "InvalidKey",
-            line,
-            line_text,
-            span,
-            f"Invalid key at line {line}: '{key_trimmed}'",
-            path=split_key_path(key_trimmed),
-        )
-    # A malformed escape inside the key is reported here (§ 6.13).
-    decode_key_segment(key_trimmed, line, line_text, span)
 
 
 def _build_array(
