@@ -9,6 +9,8 @@ backend with the same literal-output oracle.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import ktav.pure as pure
@@ -24,6 +26,26 @@ def check(api: Any, source: str, path: list[str], replacement: Any, expected: st
     textual = ".".join(segment.replace("\\", "\\\\").replace(".", "\\.") for segment in path)
     assert api.edit_value(source, textual, replacement) == expected, textual
     assert api.edit_value_segments(source, path, replacement) == expected
+
+
+@pytest.mark.parametrize("api", APIS)
+def test_shared_key_order(api: Any) -> None:
+    root = Path(__file__).resolve().parents[2]
+    fixture = root / "spec/versions/0.9/regressions/edit.json"
+    rows = json.loads(fixture.read_text(encoding="utf-8"))["order"]
+    assert len(rows) == 2
+    for source, path, expected in rows:
+        check(api, source, path.split("."), {"b": 2, "a": 1}, expected)
+
+
+@pytest.mark.parametrize("api", APIS)
+def test_shared_escape_thresholds(api: Any) -> None:
+    root = Path(__file__).resolve().parents[2]
+    fixture = root / "spec/versions/0.9/regressions/layout_wire.json"
+    rows = json.loads(fixture.read_text(encoding="utf-8"))["layout"]
+    assert len(rows) == 14
+    for source, value, expected in rows:
+        check(api, source, ["cfg", "k"], value, expected)
 
 
 @pytest.mark.parametrize("api", APIS)

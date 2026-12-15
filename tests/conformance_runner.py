@@ -28,7 +28,7 @@ from ktav._pure.errors import SPEC_SECTIONS
 REPO = Path(__file__).resolve().parent.parent
 SPEC_VERSION = "0.9"
 # Spec 0.9 runs against the versions/0.9 directory at the pinned spec
-# commit a45275688557dc9ecc24a82afb491dd46e615d4d (the submodule gitlink
+# commit e946fa0a2c4fbc0529c4f47c6f0ee516c0216a76 (the submodule gitlink
 # is updated by the release tooling, not by hand).
 SPEC_TESTS = REPO / "spec" / "versions" / SPEC_VERSION / "tests"
 
@@ -45,8 +45,8 @@ STRICT_LOSSY_DIR = SPEC_TESTS / "strict-lossy"
 # fewer cases. These are the manifest's counts; when the manifest file
 # itself is present the two are cross-checked below.
 INVENTORY = {
-    "valid": 228,
-    "invalid": 162,
+    "valid": 240,
+    "invalid": 165,
     "unrepresentable": 5,
     "parseable-unrepresentable": 4,
     "strict-lossy": 13,

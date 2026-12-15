@@ -167,7 +167,7 @@ def _same(a: Any, b: Any) -> bool:
     if isinstance(a, list) and isinstance(b, list):
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
     if isinstance(a, dict) and isinstance(b, dict):
-        return set(a) == set(b) and all(_same(a[k], b[k]) for k in a)
+        return list(a) == list(b) and all(_same(a[k], b[k]) for k in a)
     return False
 
 
@@ -221,9 +221,11 @@ def _take_target(v: Any, segments: list[str]) -> Any:
 
 def _line_indent(text: str, pos: int) -> str:
     start = _line_start(text, pos)
+    if start == 0 and text.startswith("\ufeff"):
+        start = 1
     end = start
     n = len(text)
-    while end < n and text[end] in " \t":
+    while end < n and text[end] in WS_INLINE_CHARS:
         end += 1
     return text[start:end]
 

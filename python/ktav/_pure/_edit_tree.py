@@ -42,7 +42,7 @@ __all__ = [
 
 
 class _Node:
-    __slots__ = ("children", "inline", "kind", "slot")
+    __slots__ = ("children", "inline", "key_start", "kind", "physical", "slot")
 
     def __init__(
         self,
@@ -54,6 +54,8 @@ class _Node:
         self.kind = kind  # "scalar" | "object" | "array"
         self.children = children  # dict[str, Node] | list[Node] | None
         self.inline = inline
+        self.key_start = 0
+        self.physical: tuple[Any, ...] | None = None
         # slot tuples:
         #   ("pair", colon, b0, b1)
         #   ("item", start, b0, b1)
@@ -116,6 +118,7 @@ def _position_inline(
                 v = after.lstrip(WS_INLINE_CHARS)
                 body_abs = seg_base + colon + 1 + (len(after) - len(v))
                 node = _inline_child(v, body_abs, line_num, line_text, span, depth)
+            node.key_start = seg_base
             node.slot = ("pair", colon_abs, body_abs, seg_end)
             _insert_leaf_value(table, key, node, line_num, line_text, span)
         return _Node("object", table, True, None)
@@ -177,6 +180,8 @@ def _insert_leaf_value(
             cur[key] = node
             cur = children
         elif existing.kind == "object" and isinstance(existing.children, dict):
+            if existing.slot is not None:
+                existing.physical = existing.slot
             existing.slot = None  # reopen: noncontiguous from here on
             cur = existing.children
         else:

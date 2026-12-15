@@ -185,6 +185,7 @@ jobs:
               'apache-2.0 or bsd-2-clause',
           }
           reviewed = {
+              ('distlib', '0.4.5'): ('python-2.0.1', '808e10c8a6ab8deb149ff9b3fb19f447a808094606d712a9ca57fead3552599d'),
               ('nodeenv', '1.11.0'): ('bsd', '606faf42d48b54d539dae99db6fecd48544535587e27275b319a3f36113cb6fa'),
               ('nodeenv', '1.11.1'): ('bsd', '606faf42d48b54d539dae99db6fecd48544535587e27275b319a3f36113cb6fa'),
               ('nodeenv', '1.12.0'): ('bsd', '606faf42d48b54d539dae99db6fecd48544535587e27275b319a3f36113cb6fa'),

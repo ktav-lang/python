@@ -100,6 +100,7 @@ jobs:
           import subprocess
           import sys
           subprocess.run(['cargo', 'generate-lockfile'], check=True)
+          subprocess.run(['cargo', 'update', '-p', 'ktav', '--precise', '0.9.0'], check=True)
           subprocess.run([sys.executable, 'scripts/check_rust_provenance.py'], check=True)
       - name: Install exact SDK and bind real matching-CPU CPython import libraries
         shell: python
@@ -513,6 +514,7 @@ jobs:
           import subprocess
           import sys
           subprocess.run(['cargo', 'generate-lockfile'], check=True)
+          subprocess.run(['cargo', 'update', '-p', 'ktav', '--precise', '0.9.0'], check=True)
           subprocess.run([sys.executable, 'scripts/check_rust_provenance.py'], check=True)
       - name: Prepare locked native notices
         shell: python

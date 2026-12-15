@@ -37,8 +37,8 @@ WINDOWS_EXTENSION_PATH = (
     Path(sys.base_prefix).resolve() / "DLLs" if sys.platform == "win32" else None
 )
 INVENTORY = {
-    "valid": 228,
-    "invalid": 162,
+    "valid": 240,
+    "invalid": 165,
     "unrepresentable": 5,
     "parseable-unrepresentable": 4,
     "strict-lossy": 13,

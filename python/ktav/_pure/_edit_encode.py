@@ -12,9 +12,9 @@ from typing import Any
 
 from ._edit_common import _INDENT_UNIT, _rust_lines, _unsupported
 from ._inline import MAX_INLINE_DEPTH
-from ._keys import is_pair_shape
+from ._keys import find_unescaped_colon, is_pair_shape
 from ._numbers import canonical_float
-from ._text import is_ktav_whitespace
+from ._text import WS_INLINE_CHARS, is_ktav_whitespace
 from .errors import KtavEditError
 from .writer import (
     _item_needs_raw_marker,
@@ -174,7 +174,7 @@ class _PlanCtx:
 
 def _verbatim_block_body(s: str, indent: str, eol: str) -> str:
     for line in _rust_lines(s):
-        if line.strip(" \t") == "))":
+        if line.strip(WS_INLINE_CHARS) == "))":
             raise _unsupported(
                 "multiline string contains a line equal to '))'; no lossless verbatim form exists"
             )
@@ -216,21 +216,38 @@ def _render_compound_body(v: Any) -> str:
 
 def _reindent(doc: str, indent: str, eol: str) -> str:
     out: list[str] = []
-    in_verbatim = False
+    containers: list[str] = []
+    closer = ""
     for i, line in enumerate(_rust_lines(doc)):
-        verbatim_close = in_verbatim and line.strip(" \t") == "))" and line != ""
-        if (not in_verbatim or verbatim_close) and line.startswith(_INDENT_UNIT):
-            line = line[len(_INDENT_UNIT) :]
+        token = line.strip(WS_INLINE_CHARS)
+        if closer == ")" and token != closer:
+            # The writer emits stripped content without structural indentation.
+            out.append(eol)
+            if line:
+                out.extend((indent, _INDENT_UNIT * (len(containers) + 1), line))
+            continue
+        data = closer == "))" and token != closer
+        if closer:
+            if token == closer:
+                closer = ""
+        else:
+            if containers and containers[-1] == "{" and token != "}":
+                colon = find_unescaped_colon(token)
+                if colon is not None:
+                    token = token[colon + 1 :].lstrip(WS_INLINE_CHARS)
+            if token in ("(", "(("):
+                closer = ")" * len(token)
+            elif token in ("{", "["):
+                containers.append(token)
+            elif token in ("}", "]") and containers:
+                containers.pop()
+        if not data:
+            line = line.removeprefix(_INDENT_UNIT)
         if i > 0:
             out.append(eol)
-            if (not in_verbatim or verbatim_close) and line != "":
+            if not data and line:
                 out.append(indent)
         out.append(line)
-        if not in_verbatim:
-            if line.endswith("(("):
-                in_verbatim = True
-        elif verbatim_close:
-            in_verbatim = False
     return "".join(out)
 
 

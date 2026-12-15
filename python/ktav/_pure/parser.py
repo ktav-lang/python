@@ -19,6 +19,7 @@ from ._inline import Value, parse_inline_value
 from ._keys import (
     _empty_key,
     _insert_walk,
+    _scan_escape,
     insert_value,
     process_escapes,
     scan_unescaped_colon,
@@ -42,7 +43,7 @@ from ._text import (
     trim_inline,
 )
 from ._trivia import _NODE_TAG, Trivia, t_insert_decoded
-from .errors import raise_decode
+from .errors import KtavDecodeError, raise_decode
 
 __all__ = [
     "PlainParser",
@@ -293,14 +294,30 @@ class PlainParser:
         for i, (line_text, byte_start) in enumerate(lines):
             line_num = i + 1
             err_line = line_text[:-1] if line_text.endswith("\r") else line_text
-            self.handle_line(
-                line_text,
-                byte_start,
-                line_num,
-                err_line,
-                _span_for(line_text, byte_start),
-            )
+            span = _span_for(line_text, byte_start)
+            self._checked_line(line_text, byte_start, line_num, err_line, span)
         return self.finish(eof)
+
+    def _checked_line(
+        self, line_text: str, byte_start: int, line_num: int, err_line: str, span: dict[Any, Any]
+    ) -> None:
+        try:
+            self.handle_line(line_text, byte_start, line_num, err_line, span)
+        except KtavDecodeError as exc:
+            if exc.error == "BadEscapeSequence" and exc.span == span:
+                pos = line_text.find("\\")
+                while pos >= 0:
+                    try:
+                        _, width = _scan_escape(line_text, pos)
+                    except ValueError as bad:
+                        if bad.args[0] == exc.body:
+                            begin = byte_start + byte_len(line_text[:pos])
+                            size = 6 if line_text.startswith("\\u", pos) else 2
+                            end = begin + byte_len(line_text[pos : pos + size])
+                            exc.span = {"start": begin, "end": end}
+                        break
+                    pos = line_text.find("\\", pos + width)
+            raise
 
     # -- line dispatch (§ 5.1) ----------------------------------------------
 

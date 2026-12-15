@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from ._edit_common import (
+    _detect_eol,
     _inline_segments,
-    _lookup_value,
     _not_found,
     _parse_index,
     _physical_line_span,
@@ -20,10 +20,10 @@ from ._edit_tree import (
     _has_comment_line,
 )
 from ._inline import ScanError
+from ._keys import split_key_path
 from ._text import WS_CHARS, WS_INLINE_CHARS
 from .errors import KtavDecodeError, KtavEditError
 from .parser import parse_document
-from .writer import push_key_segment
 
 __all__ = ["remove_value_segments"]
 
@@ -87,12 +87,12 @@ def _expected_without(original: Any, segments: list[str]) -> Any:
 def _inline_parent(
     source: str, root: Any, segments: list[str], explicit: bool, anchor: int
 ) -> tuple[int, int]:
-    parent, _inline, _first = _descend(root, segments[:-1], explicit)
-    if parent.slot is not None:
-        slot = parent.slot
-        if slot[0] != "block":
+    for depth in range(len(segments) - 1, 0, -1):
+        parent, _, _ = _descend(root, segments[:depth], explicit)
+        slot = parent.slot or parent.physical
+        if slot and slot[0] != "block" and slot[2] <= anchor < slot[3]:
             return slot[2], slot[3]
-    if not segments[:-1] and root.inline:
+    if root.inline:
         a, _b, line = _physical_line_span(source, _line_start(source, anchor))
         lead = len(line) - len(line.lstrip(WS_CHARS))
         content = line[lead:]
@@ -185,53 +185,33 @@ def remove_value_segments(source: str, segments: list[str]) -> str:
     if _same_parse(cut_candidate, expected):
         return cut_candidate
 
-    replacement = None
-    ancestors = segments[:-1]
-    emptied_from = None
-    for first in range(len(ancestors)):
-        all_empty = True
-        for depth in range(first, len(ancestors)):
-            value = _lookup_value(expected, ancestors[: depth + 1])
-            if not isinstance(value, dict) or value:
-                all_empty = False
-                break
-        if all_empty:
-            emptied_from = first
-            break
-    if emptied_from is not None:
-        m = emptied_from
-        synthetic, _inl, _first = _descend(root, ancestors[: m + 1], explicit)
-        if synthetic.slot is None:
-            container_depth = 0
-            for depth in range(len(ancestors)):
-                n, _, _ = _descend(root, ancestors[: depth + 1], explicit)
-                if n.slot is not None:
-                    container_depth = depth + 1
-            if m >= container_depth:
-                lead = 0
-                if start < end and source[start : start + 2] == "\r\n":
-                    lead = 2
-                elif start < end and source[start : start + 1] in ("\r", "\n"):
-                    lead = 1
-                line_start = start + lead
-                line_end = line_start
-                while line_end < len(source) and source[line_end] in WS_CHARS:
-                    line_end += 1
-                indent = source[line_start:line_end]
-                parts: list[str] = []
-                for segment in ancestors[container_depth:]:
-                    if parts:
-                        parts.append(".")
-                    push_key_segment(segment, False, parts)
-                key = "".join(parts)
-                replacement = source[start:line_start] + indent + key + ": {}"
-                if end and source[end - 1] in "\r\n":
-                    eol_start = end - 1
-                    if source[eol_start] == "\n" and eol_start and source[eol_start - 1] == "\r":
-                        eol_start -= 1
-                    replacement += source[eol_start:end]
-
-    candidate = source[:start] + (replacement or "") + source[end:]
+    if len(segments) == 1 and not explicit and not root.inline and isinstance(expected, list):
+        items = root.children
+        if not isinstance(items, list) or _parse_index(segments[0]) != 0:
+            raise _unsupported("cannot preserve root array")
+        if not expected:
+            first = slot[2] if slot[0] == "block" else slot[1]
+            candidate = source[:first] + "[]" + source[slot[3] :]
+        else:
+            nxt, last = items[1].slot, items[-1].slot
+            if nxt is None or last is None:
+                raise _unsupported("missing root item range")
+            if items[1].kind == "scalar" and nxt[0] == "item":
+                candidate = source[:start] + source[end : nxt[1]] + ":: " + source[nxt[1] :]
+            else:
+                nl = _detect_eol(source, start)
+                body = source[end : last[3]]
+                candidate = source[:start] + "[" + nl + body + nl + "]" + source[last[3] :]
+    elif slot[0] != "item" and slot[1] is not None:
+        colon = slot[1]
+        first = node.key_start if node.inline else _line_start(source, colon)
+        parts = split_key_path(source[first:colon])
+        if len(parts) < 2:
+            raise _unsupported("cannot preserve object after removal")
+        prefix = source[: colon - len(parts[-1]) - 1].rstrip(WS_INLINE_CHARS)
+        candidate = prefix + ": {}" + source[slot[3] :]
+    else:
+        raise _unsupported("cannot preserve removal")
     if _same_parse(candidate, expected):
         return candidate
     raise _unsupported("semantic mismatch after splice; no lossless patch produced")
