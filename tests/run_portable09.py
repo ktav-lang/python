@@ -2,9 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+import ktav.pure as pure
 import pytest
-
-from ktav import pure
 
 
 def revive(obj):
@@ -63,6 +62,10 @@ def run(op, src, path, wire, want, keys):
         assert pure.format(src) == want
     elif op == "trivia":
         assert (pure.format(src) != pure.canonical_from_source(src)) == (want == "true")
+    elif op == "utf8":
+        with pytest.raises(pure.KtavDecodeError) as caught:
+            pure.loads(bytes(arg))
+        assert caught.value.error == "InvalidUtf8"
     elif op == "invalid":
         with pytest.raises(pure.KtavDecodeError):
             pure.loads(src)
@@ -75,11 +78,17 @@ def run(op, src, path, wire, want, keys):
         raise ValueError(op)
 
 
+def check(index, row):
+    try:
+        run(*row)
+    except Exception as exc:
+        return f"case {index}: {row!r}: {exc!r}"
+    return None
+
+
 if __name__ == "__main__":
     rows = json.loads(Path(sys.argv[1]).read_bytes())
-    assert len(rows) == 1576
-    for index, row in enumerate(rows):
-        try:
-            run(*row)
-        except Exception as exc:
-            raise AssertionError(f"case {index}: {row!r}") from exc
+    assert len(rows) == 1577
+    failures = [error for i, row in enumerate(rows) if (error := check(i, row))]
+    if failures:
+        raise AssertionError(chr(10).join(failures))

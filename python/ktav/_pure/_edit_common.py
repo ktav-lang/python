@@ -221,9 +221,11 @@ def _take_target(v: Any, segments: list[str]) -> Any:
 
 def _line_indent(text: str, pos: int) -> str:
     start = _line_start(text, pos)
+    if start == 0 and text.startswith("\ufeff"):
+        start = 1
     end = start
     n = len(text)
-    while end < n and text[end] in " \t":
+    while end < n and text[end] in WS_INLINE_CHARS:
         end += 1
     return text[start:end]
 

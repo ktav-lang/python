@@ -133,6 +133,7 @@ for raw, reason, keys in layout["writer_errors"] + c["writer_errors"]:
 cli = fixtures["cli"]
 emit("format", cli["valid"], want=cli["formatted"])
 emit("invalid", cli["malformed"])
+emit("utf8", "", arg=cli["invalid_utf8"])
 typed = fixtures["typed"]
 for key in ("batch", "maps", "nested", "bad_tuple", "missing_field"):
     emit("document", typed[key])
@@ -140,8 +141,8 @@ for src in typed["wrong_pair_size"] + typed["extra_entries"]:
     emit("document", src)
 # Only C ABI transports reject ambiguous markers, duplicate JSON and wire depth.
 # Exercise the leaves as portable values, not as transport-specific failures.
-for raw, wire in fixtures["wire"]["leaves"] + c["leaves"]:
+for _raw, wire in fixtures["wire"]["leaves"] + c["leaves"]:
     emit("roundtrip", "", arg=[json.loads(wire)])
-if len(rows) != 1576:
+if len(rows) != 1577:
     raise ValueError(f"unexpected portable case count: {len(rows)}")
 Path(sys.argv[1]).write_text(json.dumps(rows), encoding="utf-8")

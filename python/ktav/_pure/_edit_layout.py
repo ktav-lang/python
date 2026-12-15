@@ -114,9 +114,10 @@ def _inline_owner(
         if nxt is None:
             raise _not_found()
         node = nxt
-        if node.slot is not None:
-            start, end = _slot_body(node.slot)
-            if start <= len(source) and end <= len(source) and start <= end:
+        owner = node.slot or node.physical
+        if owner is not None:
+            start, end = _slot_body(owner)
+            if start <= pos <= end <= len(source):
                 body = source[start:end]
                 if (
                     node.kind in ("object", "array")
@@ -222,7 +223,7 @@ def _expand(
                 max(0, changed[0] - value_offset),
                 max(0, changed[1] - value_offset),
             )
-            out.append(prefix)
+            out.append(prefix + " " if prefix.endswith(":") else prefix)
             child = _expand(value, child_indent, eol, limit, local, force, depth + 1)
             if child is None:
                 return None
@@ -274,7 +275,7 @@ def _standalone(
             raise _unsupported("moved inline value is not a single value")
         value = parsed[0]
     if isinstance(value, str) and (
-        "\r" in value or any(ln.strip(" \t") == "))" for ln in _rust_lines(value))
+        "\r" in value or any(ln.strip(WS_INLINE_CHARS) == "))" for ln in _rust_lines(value))
     ):
         return None
     pc = _PlanCtx(

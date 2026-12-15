@@ -71,6 +71,8 @@ def rename_key_segments(source: str, segments: list[str], new_key: str) -> str:
     start = max(source.rfind("\n", 0, colon), source.rfind("\r", 0, colon)) + 1
     if start == 0 and source.startswith("\ufeff"):
         start = 1
+    if target.inline:
+        start = target.key_start
     boundary = start
     i = start
     segment_start = True

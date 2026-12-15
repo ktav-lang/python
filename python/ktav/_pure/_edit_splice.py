@@ -36,7 +36,7 @@ from ._edit_tree import (
     _has_comment_line,
     _Node,
 )
-from ._text import WS_CHARS
+from ._text import WS_CHARS, WS_INLINE_CHARS
 from .errors import KtavDecodeError
 from .parser import parse_document
 
@@ -77,7 +77,7 @@ def _sibling_indent(text: str, node: Any) -> str | None:
 def _block_encodable(value: Any) -> bool:
     if isinstance(value, str):
         return "\r" not in value and not any(
-            line.strip(" \t") == "))" for line in value.split("\n")
+            line.strip(WS_INLINE_CHARS) == "))" for line in value.split("\n")
         )
     if isinstance(value, dict):
         return all(_block_encodable(child) for child in value.values())
@@ -147,7 +147,7 @@ def apply_edit(source: str, segments: list[str], replacement: Any) -> str:
             ws_raw = ""
             ws_plain = ""
         else:
-            existing_raw = a + 1 < len(source) and source[a + 1] == ":"
+            existing_raw = source.startswith("::", a)
             ws_raw = source[a + 2 : b0] if existing_raw else ""
             ws_plain = source[a + 1 : b0] if slot_kind == "pair" else ""
 
@@ -182,13 +182,16 @@ def apply_edit(source: str, segments: list[str], replacement: Any) -> str:
         elif slot_kind == "pair" and existing_raw and not isinstance(replacement, str):
             plan = (a + 1, ws_raw, _inline_body(replacement, False))
         else:
-            plan = (b0, "", _inline_body(replacement, not existing_raw))
+            body = _inline_body(replacement, not existing_raw)
+            gap = " " if not existing_raw and b0 == a + 1 and body.startswith(":") else ""
+            plan = (b0, gap, body)
     elif slot_kind == "block":
         plan = _block_replacement(replacement, pc, a, b0, ws_pair_block)
     else:
         new_body, desired_raw = _plan_value(replacement, pc)
         if existing_raw == desired_raw:
-            prefix = " " if b0 == b1 and not ws_plain and not ws_raw else ""
+            gap = ws_raw if existing_raw else ws_plain
+            prefix = " " if b0 == b1 and new_body and not gap else ""
             plan = (b0, prefix, new_body)
         elif existing_raw and not desired_raw and slot_kind == "pair":
             ws = ws_raw if b0 != b1 or ws_raw else " "
@@ -402,6 +405,8 @@ def insert_value_segments(source: str, segments: list[str], value: Any) -> str:
     if not parents:
         at = len(source)
         pair = _insert_pair(key, replacement, "", eol, False)
+        if not source and key.startswith("\ufeff") and pair.startswith(key + ":"):
+            pair = f'"{key}"' + pair[len(key) :]
         lead = "" if not source or source.endswith(("\n", "\r")) else eol
         tail = eol if source and source.endswith(("\n", "\r")) else ""
         return _verify_insert_result(
