@@ -33,8 +33,10 @@ def run(op, src, path, wire, want, keys):
     if op in ("edit", "insert", "remove", "rename"):
         name = "rename_key" if op == "rename" else op + "_value"
         args = [] if op == "remove" else [arg]
-        assert getattr(pure, name)(src, path, *args) == want
-        assert getattr(pure, name + "_segments")(src, keys, *args) == want
+        actual = getattr(pure, name)(src, path, *args)
+        assert actual == want, (name, actual, want)
+        segmented = getattr(pure, name + "_segments")(src, keys, *args)
+        assert segmented == want, (name + "_segments", segmented, want)
     elif op in ("transition", "expand"):
         got = pure.edit_value(src, path, arg)
         ordered(pure.loads(got), pure.loads(want))

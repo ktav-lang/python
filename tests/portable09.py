@@ -9,9 +9,7 @@ ROOT = Path(__file__).resolve().parents[1] / "spec"
 DIR = "versions/0.9/regressions"
 # Review new cases, including currently inapplicable sections, before updating this tree.
 TREE = "727289198aeb1be74f290e9a5ef0fca184df6807"
-tree = subprocess.check_output(
-    ["git", "-C", str(ROOT), "rev-parse", "HEAD:" + DIR], text=True
-)
+tree = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD:" + DIR], text=True)
 if tree.strip() != TREE:
     raise ValueError(f"review regression inventory: {tree}")
 fixtures = {p.stem: json.loads(p.read_bytes()) for p in (ROOT / DIR).glob("*.json")}

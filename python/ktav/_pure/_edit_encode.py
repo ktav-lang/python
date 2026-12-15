@@ -220,6 +220,12 @@ def _reindent(doc: str, indent: str, eol: str) -> str:
     closer = ""
     for i, line in enumerate(_rust_lines(doc)):
         token = line.strip(WS_INLINE_CHARS)
+        if closer == ")" and token != closer:
+            # The writer emits stripped content without structural indentation.
+            out.append(eol)
+            if line:
+                out.extend((indent, _INDENT_UNIT * len(containers), line))
+            continue
         data = closer == "))" and token != closer
         if closer:
             if token == closer:
