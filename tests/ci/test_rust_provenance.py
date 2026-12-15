@@ -13,43 +13,41 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_rust_provenance.py"
 
 VERSION = "0.9.0"
-REV = "125daa50887cd38426ab504c6886588b5a9a1bc5"
-URL = "https://github.com/ktav-lang/rust"
-LOCK_SOURCE = f"git+{URL}?rev={REV}#{REV}"
+CHECKSUM = "5ed1219a040fa93ca1071085fd6660c94912fa911de7125ae01e2a1ca8f51257"
+LOCK_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
 
 
-def manifest_text(
-    version: str = VERSION,
-    rev: str | None = REV,
-    git: str | None = URL,
-) -> str:
-    dep = "ktav"
-    if git is not None or rev is not None:
-        inner = ", ".join(
-            part
-            for part in (
-                f'git = "{git}"' if git is not None else None,
-                f'rev = "{rev}"' if rev is not None else None,
-            )
-            if part is not None
-        )
-        dep = f"ktav = {{ {inner} }}"
-    return f'[package]\nname = "ktav-workspace"\nversion = "{version}"\n\n[dependencies]\n{dep}\n'
-
-
-def lock_text(
-    version: str = "0.9.0",
-    source: str = LOCK_SOURCE,
-) -> str:
+def manifest_text(version: str = VERSION, dep: str = 'version = "=0.9.0"') -> str:
     return (
-        f'version = 4\n\n[[package]]\nname = "ktav"\nversion = "{version}"\nsource = "{source}"\n'
+        f'[package]
+name = "ktav-workspace"
+version = "{version}"
+
+'
+        f"[dependencies]
+ktav = {{ {dep} }}
+"
     )
 
 
-def run_checker(tmp_path: Path, manifest: str, lock: str | None, rev: str = REV):
+def lock_text(version: str = VERSION, source: str = LOCK_SOURCE) -> str:
+    return (
+        f'version = 4
+
+[[package]]
+name = "ktav"
+version = "{version}"
+'
+        f'source = "{source}"
+checksum = "{CHECKSUM}"
+'
+    )
+
+
+def run_checker(tmp_path: Path, manifest: str, lock: str | None):
     m = tmp_path / "Cargo.toml"
     m.write_text(manifest, encoding="utf-8")
-    cmd = [sys.executable, str(SCRIPT), "--cargo-manifest", str(m), "--expect-rev", rev]
+    cmd = [sys.executable, str(SCRIPT), "--cargo-manifest", str(m)]
     if lock is None:
         cmd += ["--cargo-lock", str(tmp_path / "Cargo.lock")]
     else:
@@ -75,45 +73,34 @@ def test_wrong_lock_version_fails(tmp_path: Path) -> None:
 
 
 def test_wrong_lock_source_fails(tmp_path: Path) -> None:
-    r = run_checker(
-        tmp_path,
-        manifest_text(),
-        lock_text(source=f"git+{URL}?rev={REV}#{'f' * 40}"),
-    )
-    assert r.returncode != 0
+    for source in ("git+https://github.com/ktav-lang/rust", "registry+https://example.org"):
+        r = run_checker(tmp_path, manifest_text(), lock_text(source=source))
+        assert r.returncode != 0 and b"source" in r.stderr
 
 
-def test_registry_source_fails(tmp_path: Path) -> None:
-    r = run_checker(
-        tmp_path,
-        manifest_text(),
-        lock_text(source="registry+https://github.com/rust-lang/crates.io-index"),
-    )
-    assert r.returncode != 0
+def test_invalid_checksum_fails(tmp_path: Path) -> None:
+    for lock in (lock_text().replace(CHECKSUM, "0" * 64), lock_text().split("checksum")[0]):
+        r = run_checker(tmp_path, manifest_text(), lock)
+        assert r.returncode != 0 and b"checksum" in r.stderr
 
 
-def test_wrong_manifest_rev_fails(tmp_path: Path) -> None:
-    r = run_checker(tmp_path, manifest_text(rev="a" * 40), lock_text(), rev="a" * 40)
-    assert r.returncode != 0
+def test_duplicate_core_fails(tmp_path: Path) -> None:
+    lock = lock_text() + lock_text().split("
+", 1)[1]
+    r = run_checker(tmp_path, manifest_text(), lock)
+    assert r.returncode != 0 and b"expected exactly 1" in r.stderr
 
 
-def test_wrong_expected_rev_fails(tmp_path: Path) -> None:
-    r = run_checker(tmp_path, manifest_text(), lock_text(), rev="b" * 40)
-    assert r.returncode != 0
-
-
-def test_wrong_git_url_fails(tmp_path: Path) -> None:
-    r = run_checker(
-        tmp_path,
-        manifest_text(git="https://github.com/ktav-lang/rust-private"),
-        lock_text(),
-    )
-    assert r.returncode != 0
-
-
-def test_dependency_without_rev_fails(tmp_path: Path) -> None:
-    r = run_checker(tmp_path, manifest_text(rev=None), lock_text())
-    assert r.returncode != 0
+def test_wrong_dependency_fails(tmp_path: Path) -> None:
+    for dep in (
+        'version = "0.9.0"',
+        'version = "=0.9.1"',
+        'version = "=0.9.0", git = "https://github.com/ktav-lang/rust"',
+        'version = "=0.9.0", path = "../rust"',
+        'version = "=0.9.0", registry = "other"',
+    ):
+        r = run_checker(tmp_path, manifest_text(dep=dep), lock_text())
+        assert r.returncode != 0 and b"dependency" in r.stderr
 
 
 def test_dependency_as_plain_requirement_fails(tmp_path: Path) -> None:
@@ -126,10 +113,8 @@ def test_dependency_as_plain_requirement_fails(tmp_path: Path) -> None:
 
 
 def test_manifest_without_package_version_fails(tmp_path: Path) -> None:
-    text = (
-        '[package]\nname = "ktav-workspace"\n\n'
-        f'[dependencies]\nktav = {{ git = "{URL}", rev = "{REV}" }}\n'
-    )
+    text = manifest_text().replace(f'version = "{VERSION}"
+', "")
     r = run_checker(tmp_path, text, lock_text())
     assert r.returncode != 0
 
