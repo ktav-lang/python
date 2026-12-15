@@ -62,19 +62,22 @@ def test_wrong_lock_version_fails(tmp_path: Path) -> None:
 def test_wrong_lock_source_fails(tmp_path: Path) -> None:
     for source in ("git+https://github.com/ktav-lang/rust", "registry+https://example.org"):
         r = run_checker(tmp_path, manifest_text(), lock_text(source=source))
-        assert r.returncode != 0 and b"source" in r.stderr
+        assert r.returncode != 0
+        assert b"source" in r.stderr
 
 
 def test_invalid_checksum_fails(tmp_path: Path) -> None:
     for lock in (lock_text().replace(CHECKSUM, "0" * 64), lock_text().split("checksum")[0]):
         r = run_checker(tmp_path, manifest_text(), lock)
-        assert r.returncode != 0 and b"checksum" in r.stderr
+        assert r.returncode != 0
+        assert b"checksum" in r.stderr
 
 
 def test_duplicate_core_fails(tmp_path: Path) -> None:
     lock = lock_text() + lock_text().split("\n", 1)[1]
     r = run_checker(tmp_path, manifest_text(), lock)
-    assert r.returncode != 0 and b"expected exactly 1" in r.stderr
+    assert r.returncode != 0
+    assert b"expected exactly 1" in r.stderr
 
 
 def test_wrong_dependency_fails(tmp_path: Path) -> None:
@@ -87,7 +90,8 @@ def test_wrong_dependency_fails(tmp_path: Path) -> None:
         'version = "0.9.*", registry = "other"',
     ):
         r = run_checker(tmp_path, manifest_text(dep=dep), lock_text())
-        assert r.returncode != 0 and b"dependency" in r.stderr
+        assert r.returncode != 0
+        assert b"dependency" in r.stderr
 
 
 def test_dependency_as_plain_requirement_fails(tmp_path: Path) -> None:
