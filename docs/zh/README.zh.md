@@ -67,7 +67,7 @@ formatted = pure.format(open("config.ktav").read())
 
 ## Windows 原生运行时
 
-准备中的 0.9.0 Windows wheel 使用实际的 GNU/LLVM 目标 `x86_64-pc-windows-gnullvm` 和 `aarch64-pc-windows-gnullvm`，同时保留标准的 `win_amd64`、`win_arm64` wheel 标签。安装匹配的 wheel 无需 Rust、LLVM 或 C 构建工具。扩展链接已安装的 CPython 稳定 ABI 和 Windows 系统/UCRT API；wheel 不包含解释器及其自身的运行时依赖。完整的 Cargo、Rust 编译器、MinGW/libunwind 和 CPython 导入接口原始源码及许可证材料保留在 wheel 内的 `ktav/_third_party/NOTICE.json` 中。重新分发包时应保留该资源。此说明仅适用于准备中的候选发行包，不表示已修复历史发布的 wheel。
+0.9.0 Windows wheel 使用实际的 GNU/LLVM 目标 `x86_64-pc-windows-gnullvm` 和 `aarch64-pc-windows-gnullvm`，同时保留标准的 `win_amd64`、`win_arm64` wheel 标签。安装匹配的 wheel 无需 Rust、LLVM 或 C 构建工具。扩展链接已安装的 CPython 稳定 ABI 和 Windows 系统/UCRT API；wheel 不包含解释器及其自身的运行时依赖。完整的 Cargo、Rust 编译器、MinGW/libunwind 和 CPython 导入接口原始源码及许可证材料保留在 wheel 内的 `ktav/_third_party/NOTICE.json` 中。重新分发包时应保留该资源。先前发布的版本保持不变。
 
 ## 快速上手
 
@@ -173,7 +173,7 @@ print(ktav.format(open("config.ktav").read()))
 构造出 Python 值时用 `canonical_from_source`，想让文档自身的注释与分组
 存活下来时用 `format`。
 
-> **尚未发布（0.9 准备版本）：** 这些编辑 API 和更新后的诊断不包含在已发布的 0.8.1 包中。原生后端需要固定的 0.9 核心（C-FFI 使用 C ABI 2）；纯实现仍完全独立。
+> **自 0.9.0 起：** 这些编辑 API 和更新后的诊断需要 0.9.0 或更高版本。原生后端使用 0.9 核心（C-FFI 使用 C ABI 2）；纯实现仍完全独立。
 
 ### 源文本编辑 —— `edit_value` / `edit_value_segments`
 
@@ -233,9 +233,9 @@ literal 名称而非路径，其中的点号和反斜杠都是普通字符。成
 
 ### 源文本编辑示例
 
-以下示例适用于尚未发布的 0.9 API，而非已发布的 0.8.1 包。只能替换已有值：不会重命名键、创建缺失路径或删除条目。各代码片段相互独立；Rust 的 `?` 假定外层函数返回 `Result`。Go 示例仅针对固定且有效的输入使用 panic；应用程序应处理返回的错误。
+以下示例需要 0.9.0 或更高版本。只能替换已有值：不会重命名键、创建缺失路径或删除条目。各代码片段相互独立；Rust 的 `?` 假定外层函数返回 `Result`。Go 示例仅针对固定且有效的输入使用 panic；应用程序应处理返回的错误。
 
-绑定示例使用无需原生二进制的独立纯实现。原生入口接收相同的路径和值：Go 的 `ktav.EditValue`、Java 的 `Ktav.editValue`、C# 的 `KtavApi.EditValue(..., KtavBackend.Native)`、PHP 的 `Ktav::editValue`、JS 包的 native/FFI 导出及 Python 的 `ktav.edit_value`。C ABI 后端要求 ABI 2；PyO3/N-API/WASM 要求兼容的 0.9 准备核心。Bun/Deno FFI 返回 promise，需要 `await`；此处 pure/Node/WASM 示例为同步调用。
+绑定示例使用无需原生二进制的独立纯实现。原生入口接收相同的路径和值：Go 的 `ktav.EditValue`、Java 的 `Ktav.editValue`、C# 的 `KtavApi.EditValue(..., KtavBackend.Native)`、PHP 的 `Ktav::editValue`、JS 包的 native/FFI 导出及 Python 的 `ktav.edit_value`。C ABI 后端要求 ABI 2；PyO3/N-API/WASM 要求兼容的 0.9 核心。Bun/Deno FFI 返回 promise，需要 `await`；此处 pure/Node/WASM 示例为同步调用。
 
 ```python
 import ktav.pure as ktav

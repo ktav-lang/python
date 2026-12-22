@@ -11,7 +11,7 @@ MINOR 版本升级视为破坏性。
 [`ktav-lang/spec`](https://github.com/ktav-lang/spec)。底层
 Rust 实现见 [`ktav-lang/rust`](https://github.com/ktav-lang/rust)。
 
-## 尚未发布 — 0.9 准备版本
+## [0.9.0]
 
 - `ktav.edit_value(source, path, replacement)` 与
   `ktav.edit_value_segments(source, segments, replacement)` ——
@@ -42,7 +42,7 @@ Rust 实现见 [`ktav-lang/rust`](https://github.com/ktav-lang/rust)。
 
 ### 文档
 
-- 扩展 README 示例：点分路径与字面键、混合数组、String/Integer 区别、多行展开、逐字节 no-op 及 BOM/CRLF/EOF 保留。明确 0.9 字节诊断、安全拒绝、ABI 2 和独立纯实现用法；这些新增功能不属于已发布的 0.8.1。
+- 扩展 README 示例：点分路径与字面键、混合数组、String/Integer 区别、多行展开、逐字节 no-op 及 BOM/CRLF/EOF 保留。明确 0.9 字节诊断、安全拒绝、ABI 2 和独立纯实现用法。
 
 ## [0.8.1]
 
