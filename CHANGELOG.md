@@ -12,7 +12,7 @@ For the format specification's own history, see
 underlying Rust implementation, see
 [`ktav-lang/rust`](https://github.com/ktav-lang/rust).
 
-## Unreleased — 0.9 preparation
+## [0.9.0]
 
 - `ktav.edit_value(source, path, replacement)` and
   `ktav.edit_value_segments(source, segments, replacement)` — lossless
@@ -47,7 +47,7 @@ underlying Rust implementation, see
 
 ### Documentation
 
-- Expand README examples for dotted and literal-key paths, mixed arrays, String/Integer identity, multiline unfolding, byte-identical no-op and BOM/CRLF/EOF preservation. Clarify 0.9 byte diagnostics, safe refusal, ABI 2 and standalone pure usage; these additions are not part of published 0.8.1.
+- Expand README examples for dotted and literal-key paths, mixed arrays, String/Integer identity, multiline unfolding, byte-identical no-op and BOM/CRLF/EOF preservation. Clarify 0.9 byte diagnostics, safe refusal, ABI 2 and standalone pure usage.
 
 ## [0.8.1]
 

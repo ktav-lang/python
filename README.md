@@ -69,7 +69,7 @@ Since 0.8.1 the pure backend also ships as a real install artifact: the universa
 
 ## Windows native runtime
 
-The prepared 0.9.0 Windows wheels use the actual GNU/LLVM targets `x86_64-pc-windows-gnullvm` and `aarch64-pc-windows-gnullvm`, retaining the standard `win_amd64` and `win_arm64` wheel tags. Installing a matching wheel does not need Rust, LLVM or C build tools. The extension links the installed CPython stable ABI and Windows system/UCRT APIs; the interpreter and its own runtime dependencies are not bundled. Full original Cargo, Rust compiler, MinGW/libunwind and CPython import-interface source/licence materials are retained in `ktav/_third_party/NOTICE.json` inside the wheel. Preserve that resource when redistributing the package. This describes the prepared candidate, not a repair of historical published wheels.
+The 0.9.0 Windows wheels use the actual GNU/LLVM targets `x86_64-pc-windows-gnullvm` and `aarch64-pc-windows-gnullvm`, retaining the standard `win_amd64` and `win_arm64` wheel tags. Installing a matching wheel does not need Rust, LLVM or C build tools. The extension links the installed CPython stable ABI and Windows system/UCRT APIs; the interpreter and its own runtime dependencies are not bundled. Full original Cargo, Rust compiler, MinGW/libunwind and CPython import-interface source/licence materials are retained in `ktav/_third_party/NOTICE.json` inside the wheel. Preserve that resource when redistributing the package. Earlier published wheels are unchanged.
 
 ## Quick start
 
@@ -178,7 +178,7 @@ Pick by what you are holding: `emit_canonical` when you have an object,
 built in between, `format` when you want the document's own comments and
 grouping to survive.
 
-> **Unreleased (0.9 preparation):** These editing APIs and updated diagnostics are not included in published 0.8.1 packages. Native backends require the pinned 0.9 core (C ABI 2 for C-FFI); pure backends remain standalone.
+> **Since 0.9.0:** These editing APIs and updated diagnostics require version 0.9.0 or later. Native backends use the 0.9 core (C ABI 2 for C-FFI); pure backends remain standalone.
 
 ### Source edits — `edit_value` / `edit_value_segments`
 
@@ -249,9 +249,9 @@ verification.
 
 ### Source-edit cookbook
 
-These examples describe the unreleased 0.9 API, not the published 0.8.1 package. They replace existing values only: keys are not renamed, missing paths are not created, and entries are not removed. Each snippet is independent; Rust `?` assumes an enclosing `Result`-returning function. Go examples panic only for these fixed, known-valid inputs; applications should handle the returned error.
+These examples require version 0.9.0 or later. They replace existing values only: keys are not renamed, missing paths are not created, and entries are not removed. Each snippet is independent; Rust `?` assumes an enclosing `Result`-returning function. Go examples panic only for these fixed, known-valid inputs; applications should handle the returned error.
 
-The binding examples use the standalone pure backend, without a native binary. Native entry points accept the same paths and values: `ktav.EditValue` (Go), `Ktav.editValue` (Java), `KtavApi.EditValue(..., KtavBackend.Native)` (C#), `Ktav::editValue` (PHP), the package's native/FFI exports (JS), and `ktav.edit_value` (Python). C-ABI backends require ABI 2; PyO3/N-API/WASM require the matching preparing-0.9 core. Bun/Deno FFI calls return promises: use `await`; pure/Node/WASM examples shown here are synchronous.
+The binding examples use the standalone pure backend, without a native binary. Native entry points accept the same paths and values: `ktav.EditValue` (Go), `Ktav.editValue` (Java), `KtavApi.EditValue(..., KtavBackend.Native)` (C#), `Ktav::editValue` (PHP), the package's native/FFI exports (JS), and `ktav.edit_value` (Python). C-ABI backends require ABI 2; PyO3/N-API/WASM require the matching 0.9 core. Bun/Deno FFI calls return promises: use `await`; pure/Node/WASM examples shown here are synchronous.
 
 ```python
 import ktav.pure as ktav
